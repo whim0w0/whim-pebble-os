@@ -2,37 +2,30 @@ diff --git a/include/pbl/kraepelin/kraepelin.h b/include/pbl/kraepelin/kraepelin
 index d2bf7fe51de87c6e43fce6d524015e3ba6220298..d4c51d143c5d79a8ee80119c8a5f7bf442abdfa5 100644
 --- a/include/pbl/kraepelin/kraepelin.h
 +++ b/include/pbl/kraepelin/kraepelin.h
-@@ -148,6 +148,8 @@ struct pbl_kraepelin_params {
-   uint16_t not_worn_min_worn_vmc;
+@@ -149,4 +149,6 @@ struct pbl_kraepelin_params {
    /** A run of possibly not-worn minutes at least this long, in minutes, is not worn. */
    uint16_t not_worn_max_low_vmc_run_m;
 +  // 只关闭睡眠分类，不影响步行和跑步。
 +  bool disable_sleep_tracking;
  };
  
- /** @brief Default @ref pbl_kraepelin_params initializer. */
 diff --git a/lib/kraepelin/kraepelin.c b/lib/kraepelin/kraepelin.c
 index 96b011f2c186c81e3afc869b0f54819fcc2e6724..b3c6edd988826b471b0d7b32bd50b6555c050884 100644
 --- a/lib/kraepelin/kraepelin.c
 +++ b/lib/kraepelin/kraepelin.c
-@@ -354,6 +354,7 @@ struct pbl_kraepelin {
-   time_t last_activity_update_utc;
+@@ -355,4 +355,5 @@ struct pbl_kraepelin {
  
    bool disable_activity_session_tracking; // If true don't automatically track activities
 +  bool disable_sleep_tracking;
  
    // Verdict of pbl_kraepelin_set_sleep_minute() for the next minute scored
-   KAlgSleepMinuteVerdict sleep_minute_verdict;
-@@ -1246,6 +1247,7 @@ bool pbl_kraepelin_init(struct pbl_kraepelin *state, const struct pbl_kraepelin_
-   }
+@@ -1247,4 +1248,5 @@ bool pbl_kraepelin_init(struct pbl_kraepelin *state, const struct pbl_kraepelin_
  
    *state = (struct pbl_kraepelin){
 +    .disable_sleep_tracking = params->disable_sleep_tracking,
      .stats_cb = stats_cb,
      .sleep_params = KALG_SLEEP_PARAMS,
-     .not_worn_params = KALG_NOT_WORN_PARAMS,
-@@ -2079,9 +2081,10 @@ void pbl_kraepelin_activities_update(struct pbl_kraepelin *state, time_t utc_now
-                              active_calories, distance_mm, shutting_down, sessions_cb, context,
+@@ -2080,7 +2082,8 @@ void pbl_kraepelin_activities_update(struct pbl_kraepelin *state, time_t utc_now
                               PBL_KRAEPELIN_ACTIVITY_RUN);
  
 -    // Pass onto the sleep detector
@@ -44,33 +37,27 @@ index 96b011f2c186c81e3afc869b0f54819fcc2e6724..b3c6edd988826b471b0d7b32bd50b655
 +    }
    }
    state->sleep_minute_verdict = KAlgSleepMinuteVerdict_None;
- }
 diff --git a/pebble/src/apps/system/CMakeLists.txt b/pebble/src/apps/system/CMakeLists.txt
-index c0a42c50cbad60c67ec89da1277a075b68f6383b..8bfa6220c2e590ea4fd89f6a6ee959fe5b67b0ab 100644
+index ecc17034e673ac7eec036a8be5ce0072fb516962..c3375a970fddc6148734abdf859168b7150c3231 100644
 --- a/pebble/src/apps/system/CMakeLists.txt
 +++ b/pebble/src/apps/system/CMakeLists.txt
-@@ -11,6 +11,7 @@ if(CONFIG_SHELL_SDK)
- else()
-   file(GLOB_RECURSE source CONFIGURE_DEPENDS *.c)
-   # 移除音乐和时间线设置，保留通知等功能需要的共享组件。
+@@ -17,4 +17,5 @@ else()
+     list(FILTER source EXCLUDE REGEX "/weather/|/launcher/default/app_glance_weather\\.c$")
+   endif()
 +  list(FILTER source EXCLUDE REGEX "/health/sleep_(summary|detail)_card[.]c$")
-   list(FILTER source EXCLUDE REGEX "/(music|launcher/default/app_glance_music|settings/timeline|timeline/timeline)[.]c$")
-   if(NOT CONFIG_HAPTICS AND NOT CONFIG_SPEAKER)
-     list(FILTER source EXCLUDE REGEX "/settings/vibe_patterns\\.c$")
+ endif()
+ pbl_library()
 diff --git a/pebble/src/apps/system/alarms/alarm_detail.c b/pebble/src/apps/system/alarms/alarm_detail.c
 index 62738b4f93299d82b44eaeb55b00f0b4f41a2942..ba8c75b72e15c587163b89e0b16241c79cf7fb70 100644
 --- a/pebble/src/apps/system/alarms/alarm_detail.c
 +++ b/pebble/src/apps/system/alarms/alarm_detail.c
-@@ -38,7 +38,6 @@ typedef enum DetailMenuItemIndex {
-   DetailMenuItemIndexDelete,
+@@ -39,5 +39,4 @@ typedef enum DetailMenuItemIndex {
    DetailMenuItemIndexChangeTime,
    DetailMenuItemIndexChangeDays,
 -  DetailMenuItemIndexConvertSmart,
  #ifdef CONFIG_SPEAKER
    DetailMenuItemIndexSound,
- #endif
-@@ -88,22 +87,6 @@ static void prv_toggle_enable_alarm_handler(ActionMenu *action_menu, const Actio
-   }
+@@ -89,20 +88,4 @@ static void prv_toggle_enable_alarm_handler(ActionMenu *action_menu, const Actio
  }
  
 -static void prv_toggle_smart_alarm_handler(ActionMenu *action_menu, const ActionMenuItem *item,
@@ -91,9 +78,7 @@ index 62738b4f93299d82b44eaeb55b00f0b4f41a2942..ba8c75b72e15c587163b89e0b16241c7
 -
  static void prv_edit_time_handler(ActionMenu *action_menu, const ActionMenuItem *item,
                                    void *context) {
-   AlarmDetailData *data = (AlarmDetailData *)context;
-@@ -292,12 +275,6 @@ void alarm_detail_window_push(AlarmId alarm_id, AlarmInfo *alarm_info,
-     .perform_action = prv_edit_day_handler,
+@@ -293,10 +276,4 @@ void alarm_detail_window_push(AlarmId alarm_id, AlarmInfo *alarm_info,
      .action_data = data,
    };
 -  main_menu->items[DetailMenuItemIndexConvertSmart] = (ActionMenuItem){
@@ -104,13 +89,11 @@ index 62738b4f93299d82b44eaeb55b00f0b4f41a2942..ba8c75b72e15c587163b89e0b16241c7
 -  };
  #ifdef CONFIG_SPEAKER
    main_menu->items[DetailMenuItemIndexSound] = (ActionMenuItem){
-     .label = pbl_i18n_get("Sound", data),
 diff --git a/pebble/src/apps/system/alarms/alarm_editor.c b/pebble/src/apps/system/alarms/alarm_editor.c
 index 0562e53495ddaf0ce57787540aff83dfc3a2f17a..43ff7debe3cdefba4c2e64ede8719ad51ddd5cb6 100644
 --- a/pebble/src/apps/system/alarms/alarm_editor.c
 +++ b/pebble/src/apps/system/alarms/alarm_editor.c
-@@ -291,11 +291,6 @@ static void prv_type_menu_select(OptionMenu *option_menu, int selection, void *c
-   AlarmEditorData *data = settings_option_menu_get_context(context);
+@@ -292,9 +292,4 @@ static void prv_type_menu_select(OptionMenu *option_menu, int selection, void *c
    data->alarm_type = selection;
  
 -  if (selection == AlarmType_Smart && !activity_prefs_tracking_is_enabled()) {
@@ -120,9 +103,7 @@ index 0562e53495ddaf0ce57787540aff83dfc3a2f17a..43ff7debe3cdefba4c2e64ede8719ad5
 -
    if (data->creating_alarm) {
      app_window_stack_push(&data->time_picker_window.window, true);
-   } else {
-@@ -309,9 +304,8 @@ static void prv_setup_type_menu_window(AlarmEditorData *data) {
-     .select = prv_type_menu_select,
+@@ -310,7 +305,6 @@ static void prv_setup_type_menu_window(AlarmEditorData *data) {
      .unload = prv_type_menu_unload,
    };
 -  static const char *s_type_labels[AlarmTypeCount] = {
@@ -131,13 +112,11 @@ index 0562e53495ddaf0ce57787540aff83dfc3a2f17a..43ff7debe3cdefba4c2e64ede8719ad5
 -    [AlarmType_Smart] = pbl_i18n_noop("Smart Alarm"),
    };
    const char *title = pbl_i18n_get("New Alarm", data);
-   OptionMenu *option_menu = settings_option_menu_create(
 diff --git a/pebble/src/apps/system/alarms/alarms.c b/pebble/src/apps/system/alarms/alarms.c
 index f972a75a6fd0bdf5f424a6cbb5ba760f4b77a867..aad0e4e3fb923d7afa473aa5cfce975f73f1877e 100644
 --- a/pebble/src/apps/system/alarms/alarms.c
 +++ b/pebble/src/apps/system/alarms/alarms.c
-@@ -355,43 +355,6 @@ static void prv_alarm_list_selection_changed_callback(MenuLayer *menu_layer, Men
- }
+@@ -356,41 +356,4 @@ static void prv_alarm_list_selection_changed_callback(MenuLayer *menu_layer, Men
  
  ///////////////////////////////////////////////////////////////////////////////////////////////////
 -//! Smart Alarm first use dialog
@@ -179,9 +158,7 @@ index f972a75a6fd0bdf5f424a6cbb5ba760f4b77a867..aad0e4e3fb923d7afa473aa5cfce975f
 -
  ///////////////////////////////////////////////////////////////////////////////////////////////////
  //! App boilerplate
- 
-@@ -476,10 +439,6 @@ static void prv_handle_init(void) {
-     app_window_stack_insert_next(&data->window);
+@@ -477,8 +440,4 @@ static void prv_handle_init(void) {
    }
  
 -  uint32_t version = alarm_prefs_get_alarms_app_opened();
@@ -190,69 +167,53 @@ index f972a75a6fd0bdf5f424a6cbb5ba760f4b77a867..aad0e4e3fb923d7afa473aa5cfce975f
 -  }
    alarm_prefs_set_alarms_app_opened(CURRENT_ALARMS_APP_VERSION);
  }
- 
 diff --git a/pebble/src/apps/system/health/card_view.c b/pebble/src/apps/system/health/card_view.c
 index fe49694d102fc8d5ad97da9f510edfcfdac6bd4f..bd2d91f015b1b075a71df9db85540fc22dcd931f 100644
 --- a/pebble/src/apps/system/health/card_view.c
 +++ b/pebble/src/apps/system/health/card_view.c
-@@ -5,7 +5,6 @@
- 
+@@ -6,5 +6,4 @@
  #include "activity_summary_card.h"
  #include "hr_summary_card.h"
 -#include "sleep_summary_card.h"
  
  #include <pebble/applib/app_launch_button.h>
- #include <pebble/applib/app_launch_reason.h>
-@@ -17,7 +16,6 @@
- #include <pebble/shell/system_theme.h>
+@@ -18,5 +17,4 @@
  #include <pebble/ui/action_button.h>
  
 -#define BACK_TO_WATCHFACE (-1)
  
  // Enum for different card types
- typedef enum {
-@@ -25,7 +23,6 @@ typedef enum {
- #ifdef CONFIG_SERVICE_HRM
+@@ -26,5 +24,4 @@ typedef enum {
    Card_HrSummary,
  #endif
 -  Card_SleepSummary,
    CardCount
  } Card;
- 
-@@ -52,7 +49,6 @@ static Layer *(*s_card_view_create[CardCount])(HealthData *health_data) = {
- #ifdef CONFIG_SERVICE_HRM
+@@ -53,5 +50,4 @@ static Layer *(*s_card_view_create[CardCount])(HealthData *health_data) = {
    [Card_HrSummary] = health_hr_summary_card_create,
  #endif
 -  [Card_SleepSummary] = health_sleep_summary_card_create,
  };
  
- static void (*s_card_view_select_click_handler[CardCount])(Layer *layer) = {
-@@ -60,7 +56,6 @@ static void (*s_card_view_select_click_handler[CardCount])(Layer *layer) = {
- #ifdef CONFIG_SERVICE_HRM
+@@ -61,5 +57,4 @@ static void (*s_card_view_select_click_handler[CardCount])(Layer *layer) = {
    [Card_HrSummary] = health_hr_summary_card_select_click_handler,
  #endif
 -  [Card_SleepSummary] = health_sleep_summary_card_select_click_handler,
  };
  
- static GColor (*s_card_view_get_bg_color[CardCount])(Layer *layer) = {
-@@ -68,7 +63,6 @@ static GColor (*s_card_view_get_bg_color[CardCount])(Layer *layer) = {
- #ifdef CONFIG_SERVICE_HRM
+@@ -69,5 +64,4 @@ static GColor (*s_card_view_get_bg_color[CardCount])(Layer *layer) = {
    [Card_HrSummary] = health_hr_summary_card_get_bg_color,
  #endif
 -  [Card_SleepSummary] = health_sleep_summary_card_get_bg_color,
  };
  
- static bool (*s_card_view_show_select_indicator[CardCount])(Layer *layer) = {
-@@ -76,7 +70,6 @@ static bool (*s_card_view_show_select_indicator[CardCount])(Layer *layer) = {
- #ifdef CONFIG_SERVICE_HRM
+@@ -77,5 +71,4 @@ static bool (*s_card_view_show_select_indicator[CardCount])(Layer *layer) = {
    [Card_HrSummary] = health_hr_summary_show_select_indicator,
  #endif
 -  [Card_SleepSummary] = health_sleep_summary_show_select_indicator,
  };
  
- ////////////////////////////////////////////////////////////////////////////////////////////////////
-@@ -92,16 +85,6 @@ static int prv_get_next_card_idx(Card current, bool up) {
-   if (next == Card_HrSummary && !activity_is_hrm_present()) {
+@@ -93,14 +86,4 @@ static int prv_get_next_card_idx(Card current, bool up) {
      next = next + direction;
    }
 -  // if heart rate is diabled, change the order of cards to Activity <-> Sleep <-> HR
@@ -267,9 +228,7 @@ index fe49694d102fc8d5ad97da9f510edfcfdac6bd4f..bd2d91f015b1b075a71df9db85540fc2
 -  }
  #endif
  
-   return next;
-@@ -366,11 +349,7 @@ HealthCardView *health_card_view_create(HealthData *health_data) {
-     layer_add_child(window_root, health_card_view->card_layers[i]);
+@@ -367,9 +350,5 @@ HealthCardView *health_card_view_create(HealthData *health_data) {
    }
  
 -  // set starting card based on launch args
@@ -280,21 +239,17 @@ index fe49694d102fc8d5ad97da9f510edfcfdac6bd4f..bd2d91f015b1b075a71df9db85540fc2
 +  health_card_view->current_card_index = Card_ActivitySummary;
  
    // set window background
-   prv_set_window_background_color(health_card_view);
-@@ -419,7 +398,6 @@ void health_card_view_destroy(HealthCardView *health_card_view) {
- #ifdef CONFIG_SERVICE_HRM
+@@ -420,5 +399,4 @@ void health_card_view_destroy(HealthCardView *health_card_view) {
    health_hr_summary_card_destroy(health_card_view->card_layers[Card_HrSummary]);
  #endif
 -  health_sleep_summary_card_destroy(health_card_view->card_layers[Card_SleepSummary]);
    // destroy self
    window_deinit(&health_card_view->window);
-   app_free(health_card_view);
 diff --git a/pebble/src/apps/system/health/data.c b/pebble/src/apps/system/health/data.c
 index dcf840a44b8443db4f66b96cfbd737125f29e28e..5b3f57f1baf1ee9356b01d0e9383f9502634bafc 100644
 --- a/pebble/src/apps/system/health/data.c
 +++ b/pebble/src/apps/system/health/data.c
-@@ -97,36 +97,6 @@ void health_data_update(HealthData *health_data) {
-   // Get the average steps for the past month
+@@ -98,34 +98,4 @@ void health_data_update(HealthData *health_data) {
    activity_get_metric_monthly_avg(ActivityMetricStepCount, &health_data->monthly_step_average);
  
 -  //! Sleep related data
@@ -329,13 +284,11 @@ index dcf840a44b8443db4f66b96cfbd737125f29e28e..5b3f57f1baf1ee9356b01d0e9383f950
 -
    //! Activity sessions
    health_data->num_activity_sessions = ACTIVITY_MAX_ACTIVITY_SESSIONS_COUNT;
-   if (!activity_get_sessions(&health_data->num_activity_sessions, health_data->activity_sessions)) {
 diff --git a/pebble/src/apps/system/health/health.c b/pebble/src/apps/system/health/health.c
 index b60179cdec8dd44c110ee6752e95a286367fb53e..972d57e64b5b102cfe5cae9e66e2942afa44d12d 100644
 --- a/pebble/src/apps/system/health/health.c
 +++ b/pebble/src/apps/system/health/health.c
-@@ -53,12 +53,6 @@ static void prv_health_service_event_handler(HealthEventType event, void *contex
-   if (event == HealthEventMovementUpdate) {
+@@ -54,10 +54,4 @@ static void prv_health_service_event_handler(HealthEventType event, void *contex
      const uint32_t steps_today = health_service_sum_today(HealthMetricStepCount);
      health_data_update_steps(health_app_data->health_data, steps_today);
 -  } else if (event == HealthEventSleepUpdate) {
@@ -346,48 +299,38 @@ index b60179cdec8dd44c110ee6752e95a286367fb53e..972d57e64b5b102cfe5cae9e66e2942a
 -                             seconds_restful_sleep_today);
    } else if (event == HealthEventHeartRateUpdate) {
      health_data_update_current_bpm(health_app_data->health_data);
-   } else {
-@@ -75,7 +69,7 @@ static void prv_health_service_event_handler(HealthEventType event, void *contex
- static void prv_show_insights_onboarding_dialog(void) {
+@@ -76,5 +70,5 @@ static void prv_show_insights_onboarding_dialog(void) {
    /// Insights onboarding message
    static const char *text = pbl_i18n_noop(
 -      "Psst! Want smart tips about your activity and sleep? "
 +      "Psst! Want smart tips about your activity? "
        "You can enable Insights in the mobile app.");
    ExpandableDialog *dialog = expandable_dialog_create_with_params(
-       "Insights Onboarding", RESOURCE_ID_HEALTH_ICON_MOON, text, system_theme_get_fg_color(),
-@@ -107,7 +101,7 @@ static void prv_initialize(void) {
-   if (!activity_prefs_tracking_is_enabled()) {
+@@ -108,5 +102,5 @@ static void prv_initialize(void) {
      /// Health disabled text
      static const char *msg = pbl_i18n_noop(
 -        "Track your steps, sleep, and more!"
 +        "Track your steps and more!"
          " Enable Pebble Health in the mobile app.");
      health_tracking_ui_show_message(RESOURCE_ID_HEART_TINY, msg, true);
-     return;
-@@ -138,7 +132,7 @@ static void prv_initialize(void) {
- 
+@@ -139,5 +133,5 @@ static void prv_initialize(void) {
    // Show insights onboarding if user hasn't seen it yet and doesn't have insights enabled
    const bool insights_enabled =
 -      activity_prefs_activity_insights_are_enabled() || activity_prefs_sleep_insights_are_enabled();
 +      activity_prefs_activity_insights_are_enabled();
    if (previous_version < CURRENT_HEALTH_APP_VERSION && !insights_enabled) {
      prv_show_insights_onboarding_dialog();
-   }
 diff --git a/pebble/src/apps/system/settings/system.c b/pebble/src/apps/system/settings/system.c
 index 5a198c2c39be11dd7882a323ebe1a31c5f165c52..116b38eed1fbaf887f1548d2a41d0113a2a0dbe3 100644
 --- a/pebble/src/apps/system/settings/system.c
 +++ b/pebble/src/apps/system/settings/system.c
-@@ -83,7 +83,6 @@ enum {
- #ifdef CONFIG_HAPTICS
+@@ -84,5 +84,4 @@ enum {
    DebuggingItemVibeLogInfo,
  #endif
 -  DebuggingItemSleepAlgorithm,
    DebuggingItemCompactSettingsDbs,
  #if defined(CONFIG_SERVICE_HRM) && defined(CONFIG_DEMO_APP_HRM_TEST)
-   DebuggingItemHrmTest,
-@@ -487,34 +486,6 @@ static void prv_motion_sensitivity_menu_push(SettingsSystemData *data) {
- }
+@@ -488,32 +487,4 @@ static void prv_motion_sensitivity_menu_push(SettingsSystemData *data) {
  #endif
  
 -// Sleep algorithm
@@ -420,17 +363,13 @@ index 5a198c2c39be11dd7882a323ebe1a31c5f165c52..116b38eed1fbaf887f1548d2a41d0113
 -
  // Compact growable settings DBs
  ////////////////////////////////
- 
-@@ -544,7 +515,6 @@ static const char *s_debugging_titles[DebuggingItem_Count] = {
- #ifdef CONFIG_HAPTICS
+@@ -545,5 +516,4 @@ static const char *s_debugging_titles[DebuggingItem_Count] = {
    [DebuggingItemVibeLogInfo] = pbl_i18n_noop("Vibe Log Info"),
  #endif
 -  [DebuggingItemSleepAlgorithm] = pbl_i18n_noop("Sleep Algorithm"),
    [DebuggingItemCompactSettingsDbs] = pbl_i18n_noop("Compact Settings DBs"),
  #if defined(CONFIG_SERVICE_HRM) && defined(CONFIG_DEMO_APP_HRM_TEST)
-   [DebuggingItemHrmTest] = pbl_i18n_noop("HRM Test"),
-@@ -603,10 +573,6 @@ static void prv_debugging_draw_row_callback(GContext *ctx, const Layer *cell_lay
-                                                             : pbl_i18n_get("Disabled", data);
+@@ -604,8 +574,4 @@ static void prv_debugging_draw_row_callback(GContext *ctx, const Layer *cell_lay
    }
  #endif
 -  else if (cell_index->row == DebuggingItemSleepAlgorithm) {
@@ -439,9 +378,7 @@ index 5a198c2c39be11dd7882a323ebe1a31c5f165c52..116b38eed1fbaf887f1548d2a41d0113
 -  }
  #ifdef CONFIG_SERVICE_BLUETOOTH_HANDSFREE
    else if (cell_index->row == DebuggingItemHandsfreeCalls) {
-     subtitle_text =
-@@ -652,9 +618,6 @@ static void prv_debugging_select_callback(MenuLayer *menu_layer, MenuIndex *cell
-       shell_prefs_set_vibe_log_info_enabled(!shell_prefs_get_vibe_log_info_enabled());
+@@ -653,7 +619,4 @@ static void prv_debugging_select_callback(MenuLayer *menu_layer, MenuIndex *cell
        break;
  #endif
 -    case DebuggingItemSleepAlgorithm:
@@ -449,13 +386,11 @@ index 5a198c2c39be11dd7882a323ebe1a31c5f165c52..116b38eed1fbaf887f1548d2a41d0113
 -      break;
      case DebuggingItemCompactSettingsDbs:
        prv_compact_settings_dbs();
-       break;
 diff --git a/pebble/src/services/activity/activity.c b/pebble/src/services/activity/activity.c
 index ad634cc3b49ea1718aa1eed5676a86622ed61920..14c30e22f0207de2086af9af812603e48b2bc871 100644
 --- a/pebble/src/services/activity/activity.c
 +++ b/pebble/src/services/activity/activity.c
-@@ -626,6 +626,9 @@ static void PBL_NOINLINE prv_update_storage(time_t utc_sec) {
- 
+@@ -627,4 +627,7 @@ static void PBL_NOINLINE prv_update_storage(time_t utc_sec) {
        for (ActivityMetric metric = ActivityMetricFirst; metric < ActivityMetricNumMetrics;
             metric++) {
 +        if (metric >= ActivityMetricSleepTotalSeconds && metric <= ActivityMetricSleepStateSeconds) {
@@ -463,39 +398,31 @@ index ad634cc3b49ea1718aa1eed5676a86622ed61920..14c30e22f0207de2086af9af812603e4
 +        }
          ActivityMetricInfo m_info;
          activity_metrics_prv_get_metric_info(metric, &m_info);
- 
-@@ -720,8 +723,6 @@ static void PBL_NOINLINE prv_process_minute_data_tail(time_t utc_sec) {
- }
+@@ -721,6 +724,4 @@ static void PBL_NOINLINE prv_process_minute_data_tail(time_t utc_sec) {
  
  // ------------------------------------------------------------------------------------------------
 -// Takes care of updating the history when we reach midnight as well as checking for changes in
 -// sleep state. Returns true if the sleep metrics were updated
  // We use PBL_NOINLINE to reduce the stack requirements during the minute handler
  static void PBL_NOINLINE prv_process_minute_data(time_t utc_sec) {
-   // Update the metrics
-@@ -769,7 +770,6 @@ PBL_T_STATIC void prv_minute_sys_work_cb(void *data) {
-   // Process insights
+@@ -770,5 +771,4 @@ PBL_T_STATIC void prv_minute_sys_work_cb(void *data) {
    pbl_mutex_lock(&s_activity_state.mutex, PBL_FOREVER);
    {
 -    activity_insights_process_sleep_data(utc_sec);
      activity_insights_process_minute_data(utc_sec);
    }
-   pbl_mutex_unlock(&s_activity_state.mutex);
-@@ -919,8 +919,6 @@ static void prv_accel_cb(AccelRawData *data, uint32_t num_samples, uint64_t time
- 
+@@ -920,6 +920,4 @@ static void prv_accel_cb(AccelRawData *data, uint32_t num_samples, uint64_t time
    // Update our copy of the steps after grabbing the mutex. We guard these globals with a
    // mutex because activity_get_metric() provides access to the current metrics from any task.
 -  // The current sleep data is only recomputed every few minutes in order to reduce overhead and
 -  // is done so from prv_minute_sys_work_cb()
    ActivityScalarStore prev_steps = s_activity_state.step_data.steps;
    pbl_mutex_lock(&s_activity_state.mutex, PBL_FOREVER);
-   {
 diff --git a/pebble/src/services/activity/activity_insights.c b/pebble/src/services/activity/activity_insights.c
 index 2950de172cf15dbd99711a8e58320c3583bea697..5acaa2982699b907d39bc8a2607296246abb5eee 100644
 --- a/pebble/src/services/activity/activity_insights.c
 +++ b/pebble/src/services/activity/activity_insights.c
-@@ -802,12 +802,9 @@ static bool prv_validate_history_stats(const ActivityInsightMetricHistoryStats *
- // This is called during init and midnight rollover in order to update our stats for the sleep
+@@ -803,10 +803,7 @@ static bool prv_validate_history_stats(const ActivityInsightMetricHistoryStats *
  // and activity metrics to include the previous day's history
  void activity_insights_recalculate_stats(void) {
 -  prv_calculate_metric_history_stats(ActivityMetricSleepTotalSeconds, &s_sleep_stats);
@@ -506,9 +433,7 @@ index 2950de172cf15dbd99711a8e58320c3583bea697..5acaa2982699b907d39bc8a260729624
 -      prv_validate_history_stats(&s_sleep_stats, &s_sleep_reward_settings);
    s_activity_reward_state.common.history_valid =
        prv_validate_history_stats(&s_activity_stats, &s_activity_reward_settings);
- 
-@@ -2210,11 +2207,6 @@ void PBL_NOINLINE activity_insights_process_minute_data(time_t now_utc) {
-     s_activity_reward_state.active_minutes = 0;
+@@ -2211,9 +2208,4 @@ void PBL_NOINLINE activity_insights_process_minute_data(time_t now_utc) {
    }
  
 -  if (activity_metrics_prv_steps_per_minute() >
@@ -518,13 +443,11 @@ index 2950de172cf15dbd99711a8e58320c3583bea697..5acaa2982699b907d39bc8a260729624
 -
    // Check activity insights
    if (activity_prefs_activity_insights_are_enabled()) {
-     prv_do_activity_reward(now_utc);
 diff --git a/pebble/src/services/activity/activity_metrics.c b/pebble/src/services/activity/activity_metrics.c
 index 734dd590e93388c82271ceee18c692bfe0d55370..8d1e80182f2c384887b242d20e725af48b08632b 100644
 --- a/pebble/src/services/activity/activity_metrics.c
 +++ b/pebble/src/services/activity/activity_metrics.c
-@@ -260,6 +260,9 @@ static void PBL_NOINLINE prv_shift_history(time_t utc_now) {
-     ActivityMetricInfo m_info;
+@@ -261,4 +261,7 @@ static void PBL_NOINLINE prv_shift_history(time_t utc_now) {
  
      for (ActivityMetric metric = ActivityMetricFirst; metric < ActivityMetricNumMetrics; metric++) {
 +      if (metric >= ActivityMetricSleepTotalSeconds && metric <= ActivityMetricSleepStateSeconds) {
@@ -532,9 +455,7 @@ index 734dd590e93388c82271ceee18c692bfe0d55370..8d1e80182f2c384887b242d20e725af4
 +      }
        activity_metrics_prv_get_metric_info(metric, &m_info);
  
-       // Shift the history
-@@ -652,6 +655,9 @@ void activity_metrics_prv_init(struct pbl_settings_file *file, time_t utc_now) {
-   ActivityState *state = activity_private_state();
+@@ -653,4 +656,7 @@ void activity_metrics_prv_init(struct pbl_settings_file *file, time_t utc_now) {
    // Roll back the history if needed and init each of the metrics for today
    for (ActivityMetric metric = ActivityMetricFirst; metric < ActivityMetricNumMetrics; metric++) {
 +    if (metric >= ActivityMetricSleepTotalSeconds && metric <= ActivityMetricSleepStateSeconds) {
@@ -542,13 +463,11 @@ index 734dd590e93388c82271ceee18c692bfe0d55370..8d1e80182f2c384887b242d20e725af4
 +    }
      ActivityMetricInfo m_info;
      activity_metrics_prv_get_metric_info(metric, &m_info);
-     if (m_info.has_history) {
 diff --git a/pebble/src/services/activity/activity_sessions.c b/pebble/src/services/activity/activity_sessions.c
 index 3af2cc48e2bbfcc01a6e3017851acc7687e98af3..c8bd2fc6caaa867c9df53e68a819ca174047abcc 100644
 --- a/pebble/src/services/activity/activity_sessions.c
 +++ b/pebble/src/services/activity/activity_sessions.c
-@@ -354,102 +354,6 @@ static bool prv_compute_sleep_stats(time_t now_utc, time_t min_end_utc, time_t m
-   return rv;
+@@ -355,100 +355,4 @@ static bool prv_compute_sleep_stats(time_t now_utc, time_t min_end_utc, time_t m
  }
  
 -// --------------------------------------------------------------------------------------------
@@ -649,9 +568,7 @@ index 3af2cc48e2bbfcc01a6e3017851acc7687e98af3..c8bd2fc6caaa867c9df53e68a819ca17
 -
  // --------------------------------------------------------------------------------------------
  time_t activity_sessions_prv_get_sleep_window_start_utc(time_t now_utc) {
-   time_t start_of_today_utc = time_util_get_midnight_of(now_utc);
-@@ -566,13 +470,9 @@ static void prv_log_activities(time_t now_utc) {
-       continue;
+@@ -567,11 +471,7 @@ static void prv_log_activities(time_t now_utc) {
      }
  
 -    // Don't log *any* sleep events until we know for sure we are awake. For restful sessions
@@ -665,9 +582,7 @@ index 3af2cc48e2bbfcc01a6e3017851acc7687e98af3..c8bd2fc6caaa867c9df53e68a819ca17
 +      continue;
      }
  
-     // Log this event
-@@ -717,28 +617,6 @@ void activity_sessions_prv_init(struct pbl_settings_file *file, time_t utc_now)
- 
+@@ -718,26 +618,4 @@ void activity_sessions_prv_init(struct pbl_settings_file *file, time_t utc_now)
  // --------------------------------------------------------------------------------------
  void PBL_NOINLINE activity_sessions_prv_minute_handler(time_t utc_sec) {
 -  ActivityState *state = activity_private_state();
@@ -694,29 +609,23 @@ index 3af2cc48e2bbfcc01a6e3017851acc7687e98af3..c8bd2fc6caaa867c9df53e68a819ca17
 -
    // Log any new activities we detected to the phone
    prv_log_activities(utc_sec);
- }
 diff --git a/pebble/src/services/activity/kraepelin/activity_algorithm_kraepelin.c b/pebble/src/services/activity/kraepelin/activity_algorithm_kraepelin.c
 index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396bb24e7243 100644
 --- a/pebble/src/services/activity/kraepelin/activity_algorithm_kraepelin.c
 +++ b/pebble/src/services/activity/kraepelin/activity_algorithm_kraepelin.c
-@@ -19,7 +19,6 @@
- #include <pbl/util/shared_cbuf.h>
+@@ -20,5 +20,4 @@
  #include <pbl/util/units.h>
  #include <pbl/util/uuid.h>
 -#include <pbl/vanhees/vanhees.h>
  
  #include <pebble/applib/accel_service.h>
- #include <pebble/applib/data_logging.h>
-@@ -63,7 +62,6 @@ typedef struct {
-   struct pbl_mutex mutex;
+@@ -64,5 +63,4 @@ typedef struct {
  
    struct pbl_kraepelin *k_state; // Pointer to Kraepelin state variables
 -  struct pbl_vanhees *vh_state;  // Pointer to van Hees state variables
  
  #ifdef CONFIG_SERVICE_HRM
-   // HR subscriptions held by the walk and run in progress
-@@ -411,8 +409,7 @@ static void prv_init_minute_record(AlgMinuteRecordHdr *hdr, time_t utc_sec, bool
- // We use PBL_NOINLINE to reduce the stack requirements during the minute handler
+@@ -412,6 +410,5 @@ static void prv_init_minute_record(AlgMinuteRecordHdr *hdr, time_t utc_sec, bool
  static void PBL_NOINLINE prv_set_file_minute_record_entry(AlgMinuteFileRecord *file_record,
                                                            AlgMinuteDLSSample *data,
 -                                                          uint16_t sample_idx, time_t sample_utc,
@@ -724,9 +633,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +                                                          uint16_t sample_idx, time_t sample_utc) {
    if (sample_idx == 0) {
      // If first record, init the header
-     prv_init_minute_record(&file_record->hdr, sample_utc, true /*to_file*/);
-@@ -422,12 +419,6 @@ static void PBL_NOINLINE prv_set_file_minute_record_entry(AlgMinuteFileRecord *f
-   file_record->samples[sample_idx].v5_fields = data->base;
+@@ -423,10 +420,4 @@ static void PBL_NOINLINE prv_set_file_minute_record_entry(AlgMinuteFileRecord *f
    file_record->samples[sample_idx].heart_rate_bpm = data->heart_rate_bpm;
    file_record->hdr.num_samples = sample_idx + 1;
 -
@@ -737,9 +644,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 -  }
  }
  
- // ------------------------------------------------------------------------------------
-@@ -497,8 +488,7 @@ static DataLoggingSession *prv_get_dls_minute_session(void) {
- // We use PBL_NOINLINE to reduce the stack requirements during the minute handler
+@@ -498,6 +489,5 @@ static DataLoggingSession *prv_get_dls_minute_session(void) {
  static void PBL_NOINLINE prv_set_dls_minute_record_entry(AlgMinuteDLSRecord *dls_record,
                                                           AlgMinuteDLSSample *data,
 -                                                         uint16_t sample_idx, time_t sample_utc,
@@ -747,9 +652,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +                                                         uint16_t sample_idx, time_t sample_utc) {
    if (sample_idx == 0) {
      // If first record, init the header
-     prv_init_minute_record(&dls_record->hdr, sample_utc, false /*to_file*/);
-@@ -506,19 +496,6 @@ static void PBL_NOINLINE prv_set_dls_minute_record_entry(AlgMinuteDLSRecord *dls
-   // Put in this minute
+@@ -507,17 +497,4 @@ static void PBL_NOINLINE prv_set_dls_minute_record_entry(AlgMinuteDLSRecord *dls
    dls_record->samples[sample_idx] = *data;
    dls_record->hdr.num_samples = sample_idx + 1;
 -
@@ -767,9 +670,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 -  }
  }
  
- // -------------------------------------------------------------------------------------
-@@ -526,9 +503,7 @@ static void PBL_NOINLINE prv_set_dls_minute_record_entry(AlgMinuteDLSRecord *dls
- // never both.
+@@ -527,7 +504,5 @@ static void PBL_NOINLINE prv_set_dls_minute_record_entry(AlgMinuteDLSRecord *dls
  // Returns true if we have enough data to prepare a record, false if not enough data.
  // We use PBL_NOINLINE to reduce the stack requirements during the minute handler
 -static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sleep_start_utc,
@@ -778,9 +679,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +static bool PBL_NOINLINE prv_prepare_minute_data(AlgMinuteFileRecord *file_record,
                                                   AlgMinuteDLSRecord *dls_record, bool force_send) {
    // Get the circular buffer client we are working with
-   struct pbl_shared_cbuf_client *cbuf_client =
-@@ -537,12 +512,9 @@ static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sl
-       file_record ? ALG_MINUTES_PER_FILE_RECORD : ALG_MINUTES_PER_DLS_RECORD;
+@@ -538,10 +513,7 @@ static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sl
  
    // Empty the circular buffer while we have enough for a record
 -  time_t sleep_end_utc = sleep_start_utc + (sleep_len_m * PBL_SEC_PER_MIN);
@@ -792,9 +691,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +       sizeof(AlgMinuteRecord));
    int minutes_this_record = PBL_MIN(certain_m, minutes_per_record);
    if (minutes_this_record == 0) {
-     // nothing to send, even if we really wanted to
-@@ -561,22 +533,13 @@ static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sl
-                                      sizeof(*cbuf_record), (uint8_t *)cbuf_record, &length_out);
+@@ -562,20 +534,11 @@ static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sl
      PBL_ASSERTN(success);
  
 -    // See if we need to zero out steps in this record. We check that the start of the minute
@@ -817,9 +714,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +      prv_set_dls_minute_record_entry(dls_record, &cbuf_record->data, i, cbuf_record->utc_sec);
      }
    }
-   return true;
-@@ -585,8 +548,7 @@ static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sl
- // -------------------------------------------------------------------------------------
+@@ -586,6 +549,5 @@ static bool PBL_NOINLINE prv_prepare_minute_data(uint16_t uncertain_m, time_t sl
  // If we have enough minute data in our circular buffer, write it out to either the minute
  // file or to data logging
 -static void prv_send_minute_data(uint16_t uncertain_m, time_t sleep_start_utc, uint16_t sleep_len_m,
@@ -827,9 +722,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +static void prv_send_minute_data(bool to_file, bool force_send) {
    // If writing to DLS, make sure we can open up the session we need first
    DataLoggingSession *dls_session = nullptr;
-   AlgMinuteFileRecord *file_record = nullptr;
-@@ -605,8 +567,7 @@ static void prv_send_minute_data(uint16_t uncertain_m, time_t sleep_start_utc, u
-   }
+@@ -606,6 +568,5 @@ static void prv_send_minute_data(uint16_t uncertain_m, time_t sleep_start_utc, u
  
    // While we have whole minute records available for sending, send them.
 -  while (prv_prepare_minute_data(uncertain_m, sleep_start_utc, sleep_len_m, file_record, dls_record,
@@ -837,18 +730,14 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +  while (prv_prepare_minute_data(file_record, dls_record, force_send)) {
      PBL_ASSERTN((file_record == nullptr) != (dls_record == nullptr));
      if (file_record) {
-       prv_write_minute_file_record(file_record);
-@@ -627,7 +588,7 @@ static void prv_send_minute_data(uint16_t uncertain_m, time_t sleep_start_utc, u
- 
+@@ -628,5 +589,5 @@ static void prv_send_minute_data(uint16_t uncertain_m, time_t sleep_start_utc, u
  // -------------------------------------------------------------------------------------------
  // Handle storage and logging of the minute data
 -static void prv_log_minute_data(time_t utc_now, AlgMinuteRecord *minute_rec) {
 +static void prv_log_minute_data(AlgMinuteRecord *minute_rec) {
    // Store the minute data into our circular buffer. The only place we ever read from this buffer
    // is below in this same method (during prv_send_minute_data) only from the background work queue,
-   // so no need for a lock.
-@@ -643,29 +604,11 @@ static void prv_log_minute_data(time_t utc_now, AlgMinuteRecord *minute_rec) {
-   }
+@@ -644,27 +605,9 @@ static void prv_log_minute_data(time_t utc_now, AlgMinuteRecord *minute_rec) {
    PBL_ASSERTN(success);
  
 -  // Find the number of "certain" minutes we have in the buffer. When we are asleep, the
@@ -878,9 +767,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +  prv_send_minute_data(true /*to_file*/, false /*force_send*/);
  }
  
- // ------------------------------------------------------------------------------------
-@@ -673,12 +616,7 @@ void activity_algorithm_send_minutes(void) {
-   if (!prv_lock()) {
+@@ -674,10 +617,5 @@ void activity_algorithm_send_minutes(void) {
      return;
    }
 -  struct pbl_kraepelin_sleep_stats sleep_stats;
@@ -892,9 +779,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +  prv_send_minute_data(false /*to_file*/, true /*force_send*/);
    prv_unlock();
  }
- 
-@@ -784,21 +722,18 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
-   // Allocate kraepelin state and our globals
+@@ -785,6 +723,5 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
    PBL_ASSERTN(s_alg_state == 0);
    struct pbl_kraepelin *k_state = pbl_zalloc(pbl_kraepelin_state_size());
 -  struct pbl_vanhees *vh_state = pbl_zalloc(pbl_vanhees_state_size());
@@ -902,46 +787,37 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 +  if (k_state) {
      s_alg_state = pbl_zalloc(sizeof(AlgState));
    }
-   if (!s_alg_state) {
+@@ -792,5 +729,4 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
      PBL_LOG_ERR("Not enough memory");
      pbl_free(k_state);
 -    pbl_free(vh_state);
      return false;
    }
- 
-   // Init globals
+@@ -799,5 +735,4 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
    *s_alg_state = (AlgState){
      .k_state = k_state,
 -    .vh_state = vh_state,
    };
    pbl_mutex_init(&s_alg_state->mutex);
-   pbl_shared_cbuf_init(&s_alg_state->minute_data_cbuf, (uint8_t *)s_alg_state->minute_data_storage,
-@@ -808,6 +743,7 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
- 
+@@ -809,4 +744,5 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
    // Init the algorithm state
    const struct pbl_kraepelin_params params = {
 +    .disable_sleep_tracking = true,
      .sleep_max_minute_score = CONFIG_SERVICE_ACTIVITY_SLEEP_MAX_MINUTE_SCORE,
      .sleep_min_valid_vmc = CONFIG_SERVICE_ACTIVITY_SLEEP_MIN_VALID_VMC,
-     .sleep_max_avg_vmc = CONFIG_SERVICE_ACTIVITY_SLEEP_MAX_AVG_VMC,
-@@ -815,7 +751,6 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
-     .not_worn_max_low_vmc_run_m = CONFIG_SERVICE_ACTIVITY_NOT_WORN_MAX_LOW_VMC_RUN_M,
+@@ -816,5 +752,4 @@ bool activity_algorithm_init(AccelSamplingRate *sampling_rate) {
    };
    pbl_kraepelin_init(k_state, &params, nullptr);
 -  pbl_vanhees_init(vh_state);
  
    // Count # of records in minute file
-   uint32_t num_records;
-@@ -869,7 +804,6 @@ bool activity_algorithm_deinit(void) {
-   }
+@@ -870,5 +805,4 @@ bool activity_algorithm_deinit(void) {
  #endif
    pbl_free(s_alg_state->k_state);
 -  pbl_free(s_alg_state->vh_state);
  
    pbl_free(s_alg_state);
-   s_alg_state = nullptr;
-@@ -893,16 +827,6 @@ void activity_algorithm_handle_accel(AccelRawData *data, uint32_t num_samples,
-   static_assert(offsetof(AccelRawData, x) == offsetof(struct pbl_kraepelin_sample, x));
+@@ -894,14 +828,4 @@ void activity_algorithm_handle_accel(AccelRawData *data, uint32_t num_samples,
    static_assert(offsetof(AccelRawData, y) == offsetof(struct pbl_kraepelin_sample, y));
    static_assert(offsetof(AccelRawData, z) == offsetof(struct pbl_kraepelin_sample, z));
 -  static_assert(sizeof(AccelRawData) == sizeof(struct pbl_vanhees_sample));
@@ -956,9 +832,7 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 -
    uint32_t consumed_samples;
    uint16_t new_steps =
-       pbl_kraepelin_analyze_samples(s_alg_state->k_state, (const struct pbl_kraepelin_sample *)data,
-@@ -1005,17 +929,6 @@ static void prv_activity_update_states(time_t utc_sec, AlgMinuteRecord *record_o
-               m_rec->base.steps, m_rec->base.orientation, m_rec->base.vmc, m_rec->base.light,
+@@ -1006,15 +930,4 @@ static void prv_activity_update_states(time_t utc_sec, AlgMinuteRecord *record_o
                (int)m_rec->base.plugged_in, (int)hrm_offwrist);
  
 -  // The van Hees verdict is for the minute Kraepelin is about to score for sleep
@@ -974,22 +848,18 @@ index d71691e79146451414417f188fd7d86d67ee01eb..37b45aed30bb0a9ed525d90f6cec396b
 -
    // Pass the minute data onto the activity detection logic
    pbl_kraepelin_activities_update(s_alg_state->k_state, utc_sec, m_rec->base.steps, m_rec->base.vmc,
-                                   m_rec->base.orientation, not_worn, m_rec->resting_calories,
-@@ -1033,7 +946,7 @@ void activity_algorithm_minute_handler(time_t utc_sec, AlgMinuteRecord *record_o
-   prv_activity_update_states(utc_sec, record_out, false /* shutting_down */);
+@@ -1034,5 +947,5 @@ void activity_algorithm_minute_handler(time_t utc_sec, AlgMinuteRecord *record_o
  
    // Handle storage and logging of the minute data
 -  prv_log_minute_data(utc_sec, record_out);
 +  prv_log_minute_data(record_out);
  
    // Reset the minute stats
-   s_alg_state->minute_steps = 0;
 diff --git a/pebble/src/services/alarms/alarm.c b/pebble/src/services/alarms/alarm.c
 index 5ff5a7fd4fe41ec4d9c4b0468912b58cea85bfc3..a50f410b38812a9a42f4f7745a842f272ce7a479 100644
 --- a/pebble/src/services/alarms/alarm.c
 +++ b/pebble/src/services/alarms/alarm.c
-@@ -623,7 +623,8 @@ static bool prv_alarm_get_config(struct pbl_settings_file *file, AlarmId id,
-       .minute = config.minute,
+@@ -624,5 +624,6 @@ static bool prv_alarm_get_config(struct pbl_settings_file *file, AlarmId id,
        .is_disabled = config.is_disabled,
        .kind = config.kind,
 -      .is_smart = config.is_smart,
@@ -997,35 +867,28 @@ index 5ff5a7fd4fe41ec4d9c4b0468912b58cea85bfc3..a50f410b38812a9a42f4f7745a842f27
 +      .is_smart = false,
        .sound_enabled = config.sound_enabled,
        .vibrate_disabled = config.vibrate_disabled,
-       .tone = config.tone,
-@@ -741,7 +742,7 @@ AlarmId alarm_create(const AlarmInfo *info) {
-     .minute = info->minute,
+@@ -742,5 +743,5 @@ AlarmId alarm_create(const AlarmInfo *info) {
      .kind = info->kind,
      .is_disabled = false,
 -    .is_smart = info->is_smart,
 +    .is_smart = false,
      .sound_enabled = info->sound_enabled,
      .vibrate_disabled = !info->vibrate_enabled,
-     .tone = info->tone,
-@@ -818,7 +819,7 @@ void alarm_set_time(AlarmId id, int hour, int minute) {
- 
+@@ -819,5 +820,5 @@ void alarm_set_time(AlarmId id, int hour, int minute) {
  // ----------------------------------------------------------------------------------------------
  static bool prv_set_alarm_smart_op(AlarmId id, AlarmConfig *config, void *context) {
 -  config->is_smart = (uintptr_t)context;
 +  config->is_smart = false;
    return true;
  }
- 
 diff --git a/pebble/src/shell/normal/prefs.c b/pebble/src/shell/normal/prefs.c
-index 8b27e359296e912904a8a4fcd3d04ac6881d344a..a9abf68496e90c8ddb82daa31be0718fa566ceb2 100644
+index 00e5d96763baa0dc5b3fc6e25145cb25c7786f63..0b6ac23609cdefa4f37ab370da3660bc562de4d3 100644
 --- a/pebble/src/shell/normal/prefs.c
 +++ b/pebble/src/shell/normal/prefs.c
-@@ -2188,7 +2188,7 @@ void activity_prefs_activity_insights_set_enabled(bool enable) {
- }
+@@ -2196,5 +2196,5 @@ void activity_prefs_activity_insights_set_enabled(bool enable) {
  
  bool activity_prefs_sleep_insights_are_enabled(void) {
 -  return s_activity_preferences.sleep_insights_enabled;
 +  return false;
  }
  
- void activity_prefs_sleep_insights_set_enabled(bool enable) {

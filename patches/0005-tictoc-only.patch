@@ -2,8 +2,7 @@ diff --git a/pebble/resources/normal/asterix/resource_map.json b/pebble/resource
 index 94fbe239ae9781568726be506df9ec29362e8616..ff68ad5658f257a7b4fcb38d4b5474daed35b364 100644
 --- a/pebble/resources/normal/asterix/resource_map.json
 +++ b/pebble/resources/normal/asterix/resource_map.json
-@@ -173,11 +173,6 @@
-       "name": "SYSTEM_NOM_NYCE_MARK",
+@@ -174,9 +174,4 @@
        "file": "normal/silk/images/system_nom_nyce_mark.png"
      },
 -    {
@@ -13,13 +12,11 @@ index 94fbe239ae9781568726be506df9ec29362e8616..ff68ad5658f257a7b4fcb38d4b5474da
 -    },
      {
        "type": "pdc",
-       "name": "EMOJI_BIG_OPEN_SMILE_LARGE",
 diff --git a/pebble/resources/normal/base/resource_map.json b/pebble/resources/normal/base/resource_map.json
 index a35c0cd6f60517c28e646a8b2ab69b08603e5c55..0cd0bcc2ee8dbd5c68d1a71aa1644247b4d328af 100644
 --- a/pebble/resources/normal/base/resource_map.json
 +++ b/pebble/resources/normal/base/resource_map.json
-@@ -105,11 +105,6 @@
-       "name": "MENU_ICON_TICTOC_WATCH",
+@@ -106,9 +106,4 @@
        "file": "normal/base/images/menu_icon_tictoc_watch.png"
      },
 -    {
@@ -29,13 +26,11 @@ index a35c0cd6f60517c28e646a8b2ab69b08603e5c55..0cd0bcc2ee8dbd5c68d1a71aa1644247
 -    },
      {
        "type": "pbi",
-       "name": "SETTINGS_MENU_ICON_BLUETOOTH",
 diff --git a/pebble/resources/normal/getafix/resource_map.json b/pebble/resources/normal/getafix/resource_map.json
 index 5d946be47957b3cbf03c1afb14d35758df00a019..d82fa61bb82ed6ab16e9ddd11b55a00e144eebec 100644
 --- a/pebble/resources/normal/getafix/resource_map.json
 +++ b/pebble/resources/normal/getafix/resource_map.json
-@@ -166,21 +166,6 @@
-       "name": "HEALTH_ICON_ROTATED_MOON",
+@@ -167,19 +167,4 @@
        "file": "normal/snowy/images/health_icon_rotated_moon.png"
      },
 -    {
@@ -55,13 +50,11 @@ index 5d946be47957b3cbf03c1afb14d35758df00a019..d82fa61bb82ed6ab16e9ddd11b55a00e
 -    },
      {
        "type": "pbi",
-       "name": "SYSTEM_FCC_MARK",
 diff --git a/pebble/resources/normal/obelix/resource_map.json b/pebble/resources/normal/obelix/resource_map.json
 index 668ae7c5ada0b5cb1609df6ab460c81fe4565364..4ff6099d32649d4fb8659c66b4f20919324c08ef 100644
 --- a/pebble/resources/normal/obelix/resource_map.json
 +++ b/pebble/resources/normal/obelix/resource_map.json
-@@ -121,21 +121,6 @@
-       "name": "HEALTH_ICON_ROTATED_MOON",
+@@ -122,19 +122,4 @@
        "file": "normal/snowy/images/health_icon_rotated_moon.png"
      },
 -    {
@@ -81,13 +74,11 @@ index 668ae7c5ada0b5cb1609df6ab460c81fe4565364..4ff6099d32649d4fb8659c66b4f20919
 -    },
      {
        "type": "pbi",
-       "name": "SYSTEM_FCC_MARK",
 diff --git a/pebble/resources/normal/qemu_basalt/resource_map.json b/pebble/resources/normal/qemu_basalt/resource_map.json
 index bd02d34d9933eb455e608f1cd3e32facbed6dd08..4744c8e0cf194ad281e7d2cba3a44a59fcba66ff 100644
 --- a/pebble/resources/normal/qemu_basalt/resource_map.json
 +++ b/pebble/resources/normal/qemu_basalt/resource_map.json
-@@ -462,26 +462,6 @@
-       "name": "MODAL_EXPAND_TO_APP_SEQUENCE",
+@@ -463,24 +463,4 @@
        "file": "normal/snowy/images/modal_expand_to_app"
      },
 -    {
@@ -112,13 +103,11 @@ index bd02d34d9933eb455e608f1cd3e32facbed6dd08..4744c8e0cf194ad281e7d2cba3a44a59
 -    },
      {
        "type": "font",
-       "name": "AGENCY_FB_36_NUMBERS_AM_PM",
 diff --git a/pebble/resources/normal/qemu_emery/resource_map.json b/pebble/resources/normal/qemu_emery/resource_map.json
 index e6a6457e693128046a5c40ee443874030f36387a..1c04fbd96e63c88e0250a059385e1620369a9f96 100644
 --- a/pebble/resources/normal/qemu_emery/resource_map.json
 +++ b/pebble/resources/normal/qemu_emery/resource_map.json
-@@ -135,21 +135,6 @@
-       "name": "HEALTH_ICON_ROTATED_MOON",
+@@ -136,19 +136,4 @@
        "file": "normal/snowy/images/health_icon_rotated_moon.png"
      },
 -    {
@@ -138,13 +127,11 @@ index e6a6457e693128046a5c40ee443874030f36387a..1c04fbd96e63c88e0250a059385e1620
 -    },
      {
        "type": "pbi",
-       "name": "SYSTEM_FCC_MARK",
 diff --git a/pebble/resources/normal/qemu_flint/resource_map.json b/pebble/resources/normal/qemu_flint/resource_map.json
 index 6a9bf9003a18d8e68232e93838b17b9ce7fd20be..6d387a81d29270bb0947e2ce2770844faced7248 100644
 --- a/pebble/resources/normal/qemu_flint/resource_map.json
 +++ b/pebble/resources/normal/qemu_flint/resource_map.json
-@@ -175,11 +175,6 @@
-       "name": "SYSTEM_NOM_NYCE_MARK",
+@@ -176,9 +176,4 @@
        "file": "normal/silk/images/system_nom_nyce_mark.png"
      },
 -    {
@@ -154,13 +141,11 @@ index 6a9bf9003a18d8e68232e93838b17b9ce7fd20be..6d387a81d29270bb0947e2ce2770844f
 -    },
      {
        "type": "pdc",
-       "name": "EMOJI_BIG_OPEN_SMILE_LARGE",
 diff --git a/pebble/resources/normal/qemu_gabbro/resource_map.json b/pebble/resources/normal/qemu_gabbro/resource_map.json
 index 26b9d53acd8b376bd58668f0476ca3b4cfe0331e..e98b9585177b366c2c69fd4cc02a275a685f51f4 100644
 --- a/pebble/resources/normal/qemu_gabbro/resource_map.json
 +++ b/pebble/resources/normal/qemu_gabbro/resource_map.json
-@@ -180,21 +180,6 @@
-       "name": "HEALTH_ICON_ROTATED_MOON",
+@@ -181,19 +181,4 @@
        "file": "normal/snowy/images/health_icon_rotated_moon.png"
      },
 -    {
@@ -180,13 +165,11 @@ index 26b9d53acd8b376bd58668f0476ca3b4cfe0331e..e98b9585177b366c2c69fd4cc02a275a
 -    },
      {
        "type": "pbi",
-       "name": "SYSTEM_FCC_MARK",
 diff --git a/pebble/src/apps/watch/CMakeLists.txt b/pebble/src/apps/watch/CMakeLists.txt
 index 8ca0cf1172c7d501a1ee047dd40a7232447223fa..3ed82b429c72d4b3c912044cc36ef52aa6ef8259 100644
 --- a/pebble/src/apps/watch/CMakeLists.txt
 +++ b/pebble/src/apps/watch/CMakeLists.txt
-@@ -1,9 +1,6 @@
- # SPDX-FileCopyrightText: 2026 Core Devices LLC
+@@ -2,7 +2,4 @@
  # SPDX-License-Identifier: Apache-2.0
  
 -pbl_library_named(watch_app_kickstart)
@@ -194,16 +177,13 @@ index 8ca0cf1172c7d501a1ee047dd40a7232447223fa..3ed82b429c72d4b3c912044cc36ef52a
 -pbl_library_include_directories(.)
  pbl_library_named(watch_app_low_power)
  pbl_library_sources(low_power/face.c)
- pbl_library_include_directories(.)
 diff --git a/pebble/src/shell/normal/system_app_registry_list.json b/pebble/src/shell/normal/system_app_registry_list.json
-index efe03f68fa3bfaacb8b9e15038a6cc50dfa70a06..18b7116a1f4fb41575da5b51a180c57d6c6e3f12 100644
+index c8748e263ae288f45f912b49f18b099f5810ab91..3de30fc9a5b51fcb2f21f6090d83deebb6bab40a 100644
 --- a/pebble/src/shell/normal/system_app_registry_list.json
 +++ b/pebble/src/shell/normal/system_app_registry_list.json
-@@ -31,6 +31,7 @@
-     {
+@@ -32,4 +32,5 @@
        "id": -98,
        "enum": "KICKSTART",
 +      "ifdefs": ["DISABLED"],
        "md_fn": "kickstart_get_app_info"
      },
-     {

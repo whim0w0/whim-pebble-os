@@ -1,0 +1,138 @@
+diff --git a/pebble/prj_normal.conf b/pebble/prj_normal.conf
+index ec1161af26f08c7095b6a9f61fb83c55da8a37dc..b8be51f741493af433cc4faf1ba00ed64774ff1a 100644
+--- a/pebble/prj_normal.conf
++++ b/pebble/prj_normal.conf
+@@ -24,5 +24,6 @@ CONFIG_SERVICE_DATA_LOGGING=y
+ CONFIG_SERVICE_HEALTH_SYNC_ENDPOINT=y
+ CONFIG_SERVICE_LANGUAGE_PACK=y
+-CONFIG_SERVICE_MUSIC=y
++CONFIG_SERVICE_MUSIC=n
++CONFIG_BT_AMS_CLIENT=n
+ CONFIG_SERVICE_NOTIFICATIONS=y
+ CONFIG_SERVICE_ORIENTATION_MANAGER=y
+diff --git a/pebble/src/apps/system/CMakeLists.txt b/pebble/src/apps/system/CMakeLists.txt
+index ecc17034e673ac7eec036a8be5ce0072fb516962..a6449f793813aead4ed6152eed95cec2cfce7b2d 100644
+--- a/pebble/src/apps/system/CMakeLists.txt
++++ b/pebble/src/apps/system/CMakeLists.txt
+@@ -11,4 +11,5 @@ if(CONFIG_SHELL_SDK)
+ else()
+   file(GLOB_RECURSE source CONFIGURE_DEPENDS *.c)
++  list(FILTER source EXCLUDE REGEX "/(music|launcher/default/app_glance_music)[.]c$")
+   if(NOT CONFIG_HAPTICS AND NOT CONFIG_SPEAKER)
+     list(FILTER source EXCLUDE REGEX "/settings/vibe_patterns\\.c$")
+diff --git a/pebble/src/apps/system/launcher/default/app_glance_service.c b/pebble/src/apps/system/launcher/default/app_glance_service.c
+index a90b2a0818bb7be71585774276e1a9e2342b7053..34e9141a39b3a1bfb176fb9d148c587294db3523 100644
+--- a/pebble/src/apps/system/launcher/default/app_glance_service.c
++++ b/pebble/src/apps/system/launcher/default/app_glance_service.c
+@@ -3,5 +3,4 @@
+ 
+ #include "app_glance_alarms.h"
+-#include "app_glance_music.h"
+ #include "app_glance_notifications.h"
+ #include "app_glance_settings.h"
+@@ -216,11 +215,4 @@ static LauncherAppGlance *prv_load_glance_for_node(const AppMenuNode *node,
+       .constructor = launcher_app_glance_settings_create,
+     },
+-    {
+-      // Music
+-      .uuid =
+-          {0x1f, 0x03, 0x29, 0x3d, 0x47, 0xaf, 0x4f, 0x28, 0xb9, 0x60, 0xf2, 0xb0, 0x2a, 0x6d, 0xd7,
+-           0x57},
+-      .constructor = launcher_app_glance_music_create,
+-    },
+ #ifdef CONFIG_SERVICE_WEATHER
+     {
+diff --git a/pebble/src/process_management/app_menu_data_source.c b/pebble/src/process_management/app_menu_data_source.c
+index 2e841de760bc99ca2e1cae7a45e7386d902be11f..99fccd22a392f52385307cf0235126116f7891ce 100644
+--- a/pebble/src/process_management/app_menu_data_source.c
++++ b/pebble/src/process_management/app_menu_data_source.c
+@@ -50,5 +50,4 @@ static const struct {
+   {APP_ID_WORKOUT, true},
+ #endif
+-  {APP_ID_MUSIC, true},
+ };
+ 
+diff --git a/pebble/src/services/services_normal/service.c b/pebble/src/services/services_normal/service.c
+index 10d41993d58bcaf295557dd0998120565e17ddb1..59d8fb6c1a746efdc1b98aefd2e4fdc25f6c4797 100644
+--- a/pebble/src/services/services_normal/service.c
++++ b/pebble/src/services/services_normal/service.c
+@@ -19,5 +19,4 @@
+ #include <pebble/services/mic_manager.h>
+ #include <pebble/services/mic_stream.h>
+-#include <pebble/services/music_internal.h>
+ #include <pebble/services/notifications/alerts_private.h>
+ #include <pebble/services/notifications/notifications.h>
+@@ -92,5 +91,4 @@ void services_normal_init(void) {
+   app_cache_init();
+   phone_call_service_init();
+-  music_init();
+   alarm_init();
+   timeline_event_init();
+diff --git a/pebble/src/shell/normal/shell_event_loop.c b/pebble/src/shell/normal/shell_event_loop.c
+index 0a1c6eda3abd54c90dff4e97387c7a35e35fc6e2..970fc4b507ae122f98e7250a1e473306f84fca19 100644
+--- a/pebble/src/shell/normal/shell_event_loop.c
++++ b/pebble/src/shell/normal/shell_event_loop.c
+@@ -29,6 +29,4 @@
+ #include <pebble/services/compositor/compositor.h>
+ #include <pebble/services/imaging.h>
+-#include <pebble/services/music.h>
+-#include <pebble/services/music_endpoint.h>
+ #include <pebble/services/notifications/do_not_disturb.h>
+ #include <pebble/services/stationary.h>
+@@ -168,5 +166,4 @@ static struct pbl_wire_subscriber s_dnd_subscriber = {
+ static void prv_comm_session_changed(void *data, void *context) {
+   const PebbleCommSessionEvent event = comm_session_event_unpack(data);
+-  music_endpoint_handle_mobile_app_event(&event);
+   imaging_handle_comm_session_event(&event);
+ }
+@@ -177,14 +174,4 @@ static struct pbl_wire_subscriber s_comm_session_subscriber = {
+ };
+ 
+-// Told once the mobile app answers the phone version request
+-static void prv_remote_app_info_changed(void *data, void *context) {
+-  music_endpoint_handle_mobile_app_info_event((enum pbl_pp_remote_os)(uintptr_t)data);
+-}
+-
+-static struct pbl_wire_subscriber s_remote_app_info_subscriber = {
+-  .chan = &remote_app_info_chan,
+-  .fn = prv_remote_app_info_changed,
+-};
+-
+ static void prv_dark_mode_changed(void *data, void *context) {
+   // Modal UI resolves the theme colors while drawing
+@@ -197,16 +184,4 @@ static struct pbl_wire_subscriber s_dark_mode_subscriber = {
+ };
+ 
+-static void prv_music_changed(void *data, void *context) {
+-  if ((music_event_type(data) == PebbleMediaEventTypePlaybackStateChanged) &&
+-      (music_event_value(data) == MusicPlayStatePlaying)) {
+-    app_install_mark_prioritized(APP_ID_MUSIC, true /* can_expire */);
+-  }
+-}
+-
+-static struct pbl_wire_subscriber s_music_subscriber = {
+-  .chan = &music_chan,
+-  .fn = prv_music_changed,
+-};
+-
+ static void prv_app_will_focus(void *data, void *context) {
+   if ((bool)(uintptr_t)data) {
+@@ -234,8 +209,6 @@ void shell_event_loop_init(void) {
+   pbl_wire_subscribe(&s_dnd_subscriber);
+   pbl_wire_subscribe(&s_comm_session_subscriber);
+-  pbl_wire_subscribe(&s_remote_app_info_subscriber);
+   bluetooth_pairing_ui_init();
+   pbl_wire_subscribe(&s_dark_mode_subscriber);
+-  pbl_wire_subscribe(&s_music_subscriber);
+   dark_mode_updater_init();
+   prv_maybe_run_settings_dbs_compaction_migration();
+diff --git a/pebble/src/shell/normal/system_app_registry_list.json b/pebble/src/shell/normal/system_app_registry_list.json
+index c8748e263ae288f45f912b49f18b099f5810ab91..9116465fb4dc952d4f8d86bdf3de0bb3f2a58328 100644
+--- a/pebble/src/shell/normal/system_app_registry_list.json
++++ b/pebble/src/shell/normal/system_app_registry_list.json
+@@ -48,4 +48,5 @@
+       "id": -3,
+       "enum": "MUSIC",
++      "ifdefs": ["DISABLED"],
+       "md_fn": "music_app_get_info",
+       "color_argb8": "GColorOrangeARGB8"

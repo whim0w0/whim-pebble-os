@@ -1,0 +1,11 @@
+diff --git a/pebble/prj_normal.conf b/pebble/prj_normal.conf
+index ec1161af26f08c7095b6a9f61fb83c55da8a37dc..bcfe08b9f8172779d7bf3efc4b3dc37504138ef2 100644
+--- a/pebble/prj_normal.conf
++++ b/pebble/prj_normal.conf
+@@ -40,5 +40,5 @@ CONFIG_SERVICE_TIMEZONE_DATABASE=y
+ CONFIG_SERVICE_VIBES=y
+ CONFIG_SERVICE_VOICE_ENDPOINT=y
+-CONFIG_SERVICE_WEATHER=y
++CONFIG_SERVICE_WEATHER=n
+ CONFIG_SERVICE_WAKEUP=y
+ 

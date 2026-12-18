@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ./scripts/setup.sh
+source scripts/features.sh
 image=ghcr.io/coredevices/pebbleos-docker:v22
 podman info >/dev/null
 podman image exists "$image" || podman pull "$image"
@@ -15,9 +16,11 @@ echo "输出目录：$out"
 podman run "${args[@]}" --http-proxy=false "$image" bash -ec '
   pbl -b "$1" configure --board obelix@pvt
   pbl -b "$1" build
-  if grep -Eq "^CONFIG_(SERVICE_MUSIC|SERVICE_WEATHER|BT_AMS_CLIENT)=y$" "$1/.config"; then exit 1; fi
+  for key in "${@:2}"; do
+    if grep -qx "CONFIG_${key}=y" "$1/.config"; then echo "仍启用：$key"; exit 1; fi
+  done
   pbl -b "$1" bundle
-' bash "$d"
+' bash "$d" "${removed_keys[@]}"
 python3 - "$out" <<'PY'
 from pathlib import Path
 import sys,zipfile
