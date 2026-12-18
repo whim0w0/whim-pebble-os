@@ -1,0 +1,611 @@
+diff --git a/pebble/include/pebble/apps/system/settings/menu.h b/pebble/include/pebble/apps/system/settings/menu.h
+index f80c12165a9560d016c28c73b3141f95670eb354..6f80accc8b0e8ea9c9c87a702dbcb036ae8658b0 100644
+--- a/pebble/include/pebble/apps/system/settings/menu.h
++++ b/pebble/include/pebble/apps/system/settings/menu.h
+@@ -17,7 +17,6 @@ typedef enum {
+   SettingsMenuItemVibrations,
+ #endif
+   SettingsMenuItemQuietTime,
+-  SettingsMenuItemTimeline,
+   SettingsMenuItemQuickLaunch,
+   SettingsMenuItemDateTime,
+   SettingsMenuItemDisplay,
+diff --git a/pebble/include/pebble/services/timeline/event.h b/pebble/include/pebble/services/timeline/event.h
+index 2b7a9ae1d4ee2e906eff7a145071290baf8d9e04..5b594c7d4318582b3522b7773feb87da09f462b2 100644
+--- a/pebble/include/pebble/services/timeline/event.h
++++ b/pebble/include/pebble/services/timeline/event.h
+@@ -26,8 +26,10 @@
+ typedef enum TimelineEventService {
+   /** Calendar, for smart Do Not Disturb. */
+   TimelineEventService_Calendar,
++#ifndef CONFIG_SHELL_NORMAL
+   /** Timeline Peek. */
+   TimelineEventService_Peek,
++#endif
+ 
+   /** Number of services. */
+   TimelineEventServiceCount,
+diff --git a/pebble/prj_normal.conf b/pebble/prj_normal.conf
+index ec1161af26f08c7095b6a9f61fb83c55da8a37dc..837e9c0d6a81557c7c7b165f9964f020639c1076 100644
+--- a/pebble/prj_normal.conf
++++ b/pebble/prj_normal.conf
+@@ -23,7 +23,8 @@ CONFIG_SERVICE_CONTACTS=y
+ CONFIG_SERVICE_DATA_LOGGING=y
+ CONFIG_SERVICE_HEALTH_SYNC_ENDPOINT=y
+ CONFIG_SERVICE_LANGUAGE_PACK=y
+-CONFIG_SERVICE_MUSIC=y
++CONFIG_SERVICE_MUSIC=n
++CONFIG_BT_AMS_CLIENT=n
+ CONFIG_SERVICE_NOTIFICATIONS=y
+ CONFIG_SERVICE_ORIENTATION_MANAGER=y
+ CONFIG_SERVICE_PERSIST=y
+@@ -39,7 +40,7 @@ CONFIG_SERVICE_TIMELINE=y
+ CONFIG_SERVICE_TIMEZONE_DATABASE=y
+ CONFIG_SERVICE_VIBES=y
+ CONFIG_SERVICE_VOICE_ENDPOINT=y
+-CONFIG_SERVICE_WEATHER=y
++CONFIG_SERVICE_WEATHER=n
+ CONFIG_SERVICE_WAKEUP=y
+ 
+ # Endpoints of the services every firmware has.
+diff --git a/pebble/src/apps/system/CMakeLists.txt b/pebble/src/apps/system/CMakeLists.txt
+index ecc17034e673ac7eec036a8be5ce0072fb516962..c0a42c50cbad60c67ec89da1277a075b68f6383b 100644
+--- a/pebble/src/apps/system/CMakeLists.txt
++++ b/pebble/src/apps/system/CMakeLists.txt
+@@ -10,6 +10,8 @@ if(CONFIG_SHELL_SDK)
+   list(APPEND source app_fetch_ui.c watchfaces.c)
+ else()
+   file(GLOB_RECURSE source CONFIGURE_DEPENDS *.c)
++  # 移除音乐和时间线设置，保留通知等功能需要的共享组件。
++  list(FILTER source EXCLUDE REGEX "/(music|launcher/default/app_glance_music|settings/timeline|timeline/timeline)[.]c$")
+   if(NOT CONFIG_HAPTICS AND NOT CONFIG_SPEAKER)
+     list(FILTER source EXCLUDE REGEX "/settings/vibe_patterns\\.c$")
+   endif()
+diff --git a/pebble/src/apps/system/launcher/default/app_glance_service.c b/pebble/src/apps/system/launcher/default/app_glance_service.c
+index a90b2a0818bb7be71585774276e1a9e2342b7053..34e9141a39b3a1bfb176fb9d148c587294db3523 100644
+--- a/pebble/src/apps/system/launcher/default/app_glance_service.c
++++ b/pebble/src/apps/system/launcher/default/app_glance_service.c
+@@ -2,7 +2,6 @@
+ /* SPDX-License-Identifier: Apache-2.0 */
+ 
+ #include "app_glance_alarms.h"
+-#include "app_glance_music.h"
+ #include "app_glance_notifications.h"
+ #include "app_glance_settings.h"
+ #include "app_glance_watchfaces.h"
+@@ -215,13 +214,6 @@ static LauncherAppGlance *prv_load_glance_for_node(const AppMenuNode *node,
+            0xfe},
+       .constructor = launcher_app_glance_settings_create,
+     },
+-    {
+-      // Music
+-      .uuid =
+-          {0x1f, 0x03, 0x29, 0x3d, 0x47, 0xaf, 0x4f, 0x28, 0xb9, 0x60, 0xf2, 0xb0, 0x2a, 0x6d, 0xd7,
+-           0x57},
+-      .constructor = launcher_app_glance_music_create,
+-    },
+ #ifdef CONFIG_SERVICE_WEATHER
+     {
+       // Weather
+diff --git a/pebble/src/apps/system/settings/menu.c b/pebble/src/apps/system/settings/menu.c
+index 32c1a254a106e1521876d1281d9ae7314c26e881..8cdbda59ddf07e4cb4fb9a93ccfa1bd6a7578698 100644
+--- a/pebble/src/apps/system/settings/menu.c
++++ b/pebble/src/apps/system/settings/menu.c
+@@ -26,7 +26,6 @@ static const SettingsModuleGetMetadata s_submodule_registry[] = {
+   [SettingsMenuItemVibrations] = settings_vibe_patterns_get_info,
+ #endif
+   [SettingsMenuItemQuietTime] = settings_quiet_time_get_info,
+-  [SettingsMenuItemTimeline] = settings_timeline_get_info,
+   [SettingsMenuItemHealth] = settings_health_get_info,
+   [SettingsMenuItemActivity] = settings_activity_tracker_get_info,
+   [SettingsMenuItemQuickLaunch] = settings_quick_launch_get_info,
+diff --git a/pebble/src/apps/system/settings/settings.c b/pebble/src/apps/system/settings/settings.c
+index 65e6b97e7b80b21c9d08e9da1fabaaa0c9b8afff..0b3396c5fa443e3b92d4b365697af5f91fc55116 100644
+--- a/pebble/src/apps/system/settings/settings.c
++++ b/pebble/src/apps/system/settings/settings.c
+@@ -34,7 +34,6 @@ static const uint32_t SETTINGS_MENU_ICON_RESOURCES[SettingsMenuItem_Count] = {
+   [SettingsMenuItemVibrations] = RESOURCE_ID_SETTINGS_MENU_ICON_VIBRATIONS,
+ #endif
+   [SettingsMenuItemQuietTime] = RESOURCE_ID_SETTINGS_MENU_ICON_QUIET_TIME,
+-  [SettingsMenuItemTimeline] = RESOURCE_ID_SETTINGS_MENU_ICON_TIMELINE,
+   [SettingsMenuItemQuickLaunch] = RESOURCE_ID_SETTINGS_MENU_ICON_QUICK_LAUNCH,
+   [SettingsMenuItemDateTime] = RESOURCE_ID_SETTINGS_MENU_ICON_DATE_TIME,
+   [SettingsMenuItemDisplay] = RESOURCE_ID_SETTINGS_MENU_ICON_DISPLAY,
+diff --git a/pebble/src/debug/qemu/serial.c b/pebble/src/debug/qemu/serial.c
+index bd647bfcff6374b8ea2a746b11e9095bc7a13aa5..6c1e59efef2cda5b9bdbffef447e31428aa0eb0d 100644
+--- a/pebble/src/debug/qemu/serial.c
++++ b/pebble/src/debug/qemu/serial.c
+@@ -207,7 +207,7 @@ static void prv_timeline_peek_msg_callback(const uint8_t *data, uint32_t len) {
+   }
+ 
+   PBL_LOG_DBG("Got timeline peek msg: enabled: %d", hdr->enabled);
+-#ifdef CONFIG_SERVICE_TIMELINE
++#if defined(CONFIG_SERVICE_TIMELINE) && !defined(CONFIG_SHELL_NORMAL)
+   timeline_peek_set_enabled(hdr->enabled);
+ #endif
+ }
+diff --git a/pebble/src/popups/timeline/peek.c b/pebble/src/popups/timeline/peek.c
+index f34e25ddfba646c2487b72bc8ec834a06edf937a..cc8f091fbeacc4cad6880be59a8ed0f1bb2c841f 100644
+--- a/pebble/src/popups/timeline/peek.c
++++ b/pebble/src/popups/timeline/peek.c
+@@ -35,7 +35,9 @@
+ #define TIMELINE_PEEK_MULTI_CONTENT_HEIGHT PBL_IF_RECT_ELSE(2, 1)
+ #define TIMELINE_PEEK_MAX_CONCURRENT       (2)
+ 
++#ifndef CONFIG_SHELL_NORMAL
+ static TimelinePeek s_peek;
++#endif
+ 
+ static unsigned int prv_get_concurrent_height(unsigned int num_concurrent) {
+   // Height of the border and other concurrent contents
+@@ -99,6 +101,18 @@ void timeline_peek_draw_background(GContext *ctx, const GRect *frame, unsigned i
+   prv_draw_background(ctx, frame, num_concurrent, action_bar_layer_is_on_right());
+ }
+ 
++#ifdef CONFIG_SHELL_NORMAL
++// 不创建预览窗口或定时任务；合成器和麦克风横幅仍需查询可用高度。
++int16_t timeline_peek_get_origin_y(void) {
++  return PBL_DISPLAY_HEIGHT;
++}
++
++int16_t timeline_peek_get_obstruction_origin_y(void) {
++  GSize size;
++  app_manager_get_framebuffer_size(&size);
++  return size.h;
++}
++#else
+ static void prv_timeline_peek_update_proc(Layer *layer, GContext *ctx) {
+   TimelinePeek *peek = (TimelinePeek *)layer;
+   const unsigned int num_concurrent =
+@@ -613,3 +627,4 @@ TimelinePeek *timeline_peek_get_peek(void) {
+   return &s_peek;
+ }
+ #endif
++#endif
+diff --git a/pebble/src/popups/timeline/timeline_item_layer.c b/pebble/src/popups/timeline/timeline_item_layer.c
+index f8e1c4f8e1a3a3627bb6720c5333234b69b360ce..2a139c9d0480960e4fe0bf136f6d277f7e56f76d 100644
+--- a/pebble/src/popups/timeline/timeline_item_layer.c
++++ b/pebble/src/popups/timeline/timeline_item_layer.c
+@@ -207,9 +207,11 @@ static void prv_handle_up_click(ClickRecognizerRef recognizer, void *context) {
+   layer_mark_dirty(&item_layer->layer);
+ }
+ 
++#ifndef CONFIG_SHELL_NORMAL
+ static void prv_handle_back_click(ClickRecognizerRef recognizer, void *context) {
+   timeline_animate_back_from_card();
+ }
++#endif
+ 
+ static void timeline_item_layer_click_config_provider(void *context) {
+   window_single_repeating_click_subscribe(BUTTON_ID_UP, 100, prv_handle_up_click);
+@@ -220,10 +222,12 @@ static void timeline_item_layer_click_config_provider(void *context) {
+   window_set_click_context(BUTTON_ID_SELECT, context);
+   window_set_click_context(BUTTON_ID_BACK, context);
+ 
++#ifndef CONFIG_SHELL_NORMAL
+   if (pebble_task_get_current() == PebbleTask_App) {
+     // only override the back button when we're in the app
+     window_single_click_subscribe(BUTTON_ID_BACK, prv_handle_back_click);
+   }
++#endif
+ }
+ 
+ void timeline_item_layer_set_click_config_onto_window(TimelineItemLayer *item_layer,
+diff --git a/pebble/src/process_management/app_manager.c b/pebble/src/process_management/app_manager.c
+index 51ed251d1fa4dec7d2862b60d90b0ef48accb297..e0072a6740d0ed81958afaee895f327898e70c37 100644
+--- a/pebble/src/process_management/app_manager.c
++++ b/pebble/src/process_management/app_manager.c
+@@ -362,8 +362,10 @@ static bool prv_app_start(const PebbleProcessMd *app_md, const void *args,
+     }
+   }
+ 
++#ifndef CONFIG_SHELL_NORMAL
+   // Synchronously handle process start since its new state is needed for app state initialization
+   timeline_peek_handle_process_start();
++#endif
+ 
+   const ProcessAppSDKType sdk_type = process_metadata_get_app_sdk_type(app_md);
+ 
+@@ -503,7 +505,9 @@ static void prv_app_cleanup(void) {
+   app_install_cleanup_registered_app_callbacks();
+   app_install_notify_app_closed();
+ 
++#ifndef CONFIG_SHELL_NORMAL
+   timeline_peek_handle_process_kill();
++#endif
+   mic_banner_handle_process_kill();
+ }
+ 
+diff --git a/pebble/src/process_management/app_menu_data_source.c b/pebble/src/process_management/app_menu_data_source.c
+index 2e841de760bc99ca2e1cae7a45e7386d902be11f..99fccd22a392f52385307cf0235126116f7891ce 100644
+--- a/pebble/src/process_management/app_menu_data_source.c
++++ b/pebble/src/process_management/app_menu_data_source.c
+@@ -49,7 +49,6 @@ static const struct {
+ #ifdef APP_ID_WORKOUT
+   {APP_ID_WORKOUT, true},
+ #endif
+-  {APP_ID_MUSIC, true},
+ };
+ 
+ // Returns 0 if not in table. Otherwise, returns the rank in `s_override_table`. Rank is
+diff --git a/pebble/src/services/services_normal/service.c b/pebble/src/services/services_normal/service.c
+index 10d41993d58bcaf295557dd0998120565e17ddb1..59d8fb6c1a746efdc1b98aefd2e4fdc25f6c4797 100644
+--- a/pebble/src/services/services_normal/service.c
++++ b/pebble/src/services/services_normal/service.c
+@@ -18,7 +18,6 @@
+ #include <pebble/services/mic_capture.h>
+ #include <pebble/services/mic_manager.h>
+ #include <pebble/services/mic_stream.h>
+-#include <pebble/services/music_internal.h>
+ #include <pebble/services/notifications/alerts_private.h>
+ #include <pebble/services/notifications/notifications.h>
+ #include <pebble/services/persist.h>
+@@ -91,7 +90,6 @@ void services_normal_init(void) {
+   blob_db_init_dbs();
+   app_cache_init();
+   phone_call_service_init();
+-  music_init();
+   alarm_init();
+   timeline_event_init();
+   dls_init();
+diff --git a/pebble/src/services/timeline/CMakeLists.txt b/pebble/src/services/timeline/CMakeLists.txt
+index 37e56e469ccba31410a9e0264db81dd8531fede6..d1c74ddb3e8bb1f224387ef84aff673a8080f7ff 100644
+--- a/pebble/src/services/timeline/CMakeLists.txt
++++ b/pebble/src/services/timeline/CMakeLists.txt
+@@ -17,7 +17,6 @@ set(sources
+   layout_layer.c
+   layout_node.c
+   notification_layout.c
+-  peek.c
+   reminders.c
+   sports_layout.c
+   swap_layer.c
+@@ -28,5 +27,8 @@ set(sources
+   timeline_resources.c
+   weather_layout.c
+ )
++if(NOT CONFIG_SHELL_NORMAL)
++  list(APPEND sources peek.c)
++endif()
+ pbl_library()
+ pbl_library_sources(${sources})
+diff --git a/pebble/src/services/timeline/event.c b/pebble/src/services/timeline/event.c
+index d2acc5ce735c2d15f111ec2ebcb26df1a27c95e0..3c7c621f24868ab6a7c62d535c2f7ec10de3ba5e 100644
+--- a/pebble/src/services/timeline/event.c
++++ b/pebble/src/services/timeline/event.c
+@@ -29,7 +29,9 @@ typedef struct TimelineEventState {
+ 
+ static TimelineEventImplGetter s_services[TimelineEventServiceCount] = {
+   [TimelineEventService_Calendar] = calendar_get_event_service,
++#ifndef CONFIG_SHELL_NORMAL
+   [TimelineEventService_Peek] = timeline_peek_get_event_service,
++#endif
+ };
+ 
+ // This mutex protects all state, but is only used for factory resetting synchronously, therefore
+diff --git a/pebble/src/shell/normal/prefs.c b/pebble/src/shell/normal/prefs.c
+index 00e5d96763baa0dc5b3fc6e25145cb25c7786f63..8b27e359296e912904a8a4fcd3d04ac6881d344a 100644
+--- a/pebble/src/shell/normal/prefs.c
++++ b/pebble/src/shell/normal/prefs.c
+@@ -257,8 +257,8 @@ static QuickLaunchPreference s_quick_launch_single_click_up = {
+ };
+ 
+ static QuickLaunchPreference s_quick_launch_single_click_down = {
+-  .enabled = true,
+-  .uuid = TIMELINE_UUID_INIT,
++  .enabled = false,
++  .uuid = UUID_INVALID_INIT,
+ };
+ 
+ static QuickLaunchPreference s_quick_launch_combo_back_up = {
+@@ -330,7 +330,7 @@ static HeartRatePreferences s_activity_hr_preferences = ACTIVITY_HEART_RATE_DEFA
+ static uint8_t s_timeline_settings_opened = 0;
+ 
+ #define PREF_KEY_TIMELINE_PEEK_ENABLED "timelineQuickViewEnabled"
+-static bool s_timeline_peek_enabled = true;
++static bool s_timeline_peek_enabled = false;
+ 
+ #define PREF_KEY_TIMELINE_PEEK_BEFORE_TIME_M "timelineQuickViewBeforeTimeMin"
+ static uint16_t s_timeline_peek_before_time_m =
+@@ -889,22 +889,15 @@ static uint8_t prv_set_s_timeline_settings_opened(uint8_t *version) {
+   return true;
+ }
+ 
+-// Callback to run timeline_peek_set_enabled on Main task.
+-// This is needed because animation scheduling requires running on Main or App task,
+-// but settings sync runs from a different task context.
+-static void prv_timeline_peek_set_enabled_callback(void *data) {
+-  timeline_peek_set_enabled(s_timeline_peek_enabled);
+-}
+-
+ static bool prv_set_s_timeline_peek_enabled(bool *enabled) {
+-  s_timeline_peek_enabled = *enabled;
+-  main_work_call(prv_timeline_peek_set_enabled_callback, nullptr);
++  // 忽略旧设置中保存的时间线预览开关。
++  (void)enabled;
++  s_timeline_peek_enabled = false;
+   return true;
+ }
+ 
+ static bool prv_set_s_timeline_peek_before_time_m(uint16_t *before_time_m) {
+   s_timeline_peek_before_time_m = *before_time_m;
+-  timeline_peek_set_show_before_time(*before_time_m * PBL_SEC_PER_MIN);
+   return true;
+ }
+ 
+diff --git a/pebble/src/shell/normal/shell_event_loop.c b/pebble/src/shell/normal/shell_event_loop.c
+index 0a1c6eda3abd54c90dff4e97387c7a35e35fc6e2..fc2b881e0be4e8ae40630cf31685bc513796bf81 100644
+--- a/pebble/src/shell/normal/shell_event_loop.c
++++ b/pebble/src/shell/normal/shell_event_loop.c
+@@ -16,7 +16,6 @@
+ #include <pebble/popups/bluetooth_pairing_ui.h>
+ #include <pebble/popups/mic_banner.h>
+ #include <pebble/popups/notifications/notification_window.h>
+-#include <pebble/popups/timeline/peek.h>
+ #include <pebble/process_management/app_install_manager.h>
+ #include <pebble/process_management/app_manager.h>
+ #include <pebble/services/activity/activity.h>
+@@ -28,13 +27,10 @@
+ #include <pebble/services/blob_db/api.h>
+ #include <pebble/services/compositor/compositor.h>
+ #include <pebble/services/imaging.h>
+-#include <pebble/services/music.h>
+-#include <pebble/services/music_endpoint.h>
+ #include <pebble/services/notifications/do_not_disturb.h>
+ #include <pebble/services/stationary.h>
+ #include <pebble/services/timeline/calendar.h>
+ #include <pebble/services/timeline/event.h>
+-#include <pebble/services/timeline/peek.h>
+ #include <pebble/shell/normal/app_idle_timeout.h>
+ #include <pebble/shell/normal/battery_ui.h>
+ #include <pebble/shell/normal/watchface.h>
+@@ -133,15 +129,6 @@ static struct pbl_wire_subscriber s_blob_db_subscriber = {
+   .fn = prv_blob_db_changed,
+ };
+ 
+-static void prv_timeline_peek_changed(void *data, void *context) {
+-  timeline_peek_handle_peek_changed();
+-}
+-
+-static struct pbl_wire_subscriber s_timeline_peek_subscriber = {
+-  .chan = &timeline_peek_chan,
+-  .fn = prv_timeline_peek_changed,
+-};
+-
+ static void prv_workout_changed(void *data, void *context) {
+   // If a workout is ongoing, keep the app at the top of the launcher.
+   // When a workout is stopped it will return to it's normal position after the
+@@ -167,7 +154,6 @@ static struct pbl_wire_subscriber s_dnd_subscriber = {
+ 
+ static void prv_comm_session_changed(void *data, void *context) {
+   const PebbleCommSessionEvent event = comm_session_event_unpack(data);
+-  music_endpoint_handle_mobile_app_event(&event);
+   imaging_handle_comm_session_event(&event);
+ }
+ 
+@@ -176,16 +162,6 @@ static struct pbl_wire_subscriber s_comm_session_subscriber = {
+   .fn = prv_comm_session_changed,
+ };
+ 
+-// Told once the mobile app answers the phone version request
+-static void prv_remote_app_info_changed(void *data, void *context) {
+-  music_endpoint_handle_mobile_app_info_event((enum pbl_pp_remote_os)(uintptr_t)data);
+-}
+-
+-static struct pbl_wire_subscriber s_remote_app_info_subscriber = {
+-  .chan = &remote_app_info_chan,
+-  .fn = prv_remote_app_info_changed,
+-};
+-
+ static void prv_dark_mode_changed(void *data, void *context) {
+   // Modal UI resolves the theme colors while drawing
+   modal_manager_mark_dirty();
+@@ -196,18 +172,6 @@ static struct pbl_wire_subscriber s_dark_mode_subscriber = {
+   .fn = prv_dark_mode_changed,
+ };
+ 
+-static void prv_music_changed(void *data, void *context) {
+-  if ((music_event_type(data) == PebbleMediaEventTypePlaybackStateChanged) &&
+-      (music_event_value(data) == MusicPlayStatePlaying)) {
+-    app_install_mark_prioritized(APP_ID_MUSIC, true /* can_expire */);
+-  }
+-}
+-
+-static struct pbl_wire_subscriber s_music_subscriber = {
+-  .chan = &music_chan,
+-  .fn = prv_music_changed,
+-};
+-
+ static void prv_app_will_focus(void *data, void *context) {
+   if ((bool)(uintptr_t)data) {
+     app_idle_timeout_resume();
+@@ -228,15 +192,12 @@ void shell_event_loop_init(void) {
+   pbl_wire_subscribe(&s_alarm_subscriber);
+   pbl_wire_subscribe(&s_notification_subscriber);
+   pbl_wire_subscribe(&s_calendar_subscriber);
+-  pbl_wire_subscribe(&s_timeline_peek_subscriber);
+   pbl_wire_subscribe(&s_blob_db_subscriber);
+   pbl_wire_subscribe(&s_workout_subscriber);
+   pbl_wire_subscribe(&s_dnd_subscriber);
+   pbl_wire_subscribe(&s_comm_session_subscriber);
+-  pbl_wire_subscribe(&s_remote_app_info_subscriber);
+   bluetooth_pairing_ui_init();
+   pbl_wire_subscribe(&s_dark_mode_subscriber);
+-  pbl_wire_subscribe(&s_music_subscriber);
+   dark_mode_updater_init();
+   prv_maybe_run_settings_dbs_compaction_migration();
+   notification_window_service_init();
+@@ -244,7 +205,6 @@ void shell_event_loop_init(void) {
+   app_outbox_service_init();
+   app_message_sender_init();
+   watchface_init();
+-  timeline_peek_init();
+   mic_banner_init();
+   // Start activity tracking if enabled
+   if (activity_prefs_tracking_is_enabled()) {
+diff --git a/pebble/src/shell/normal/system_app_registry_list.json b/pebble/src/shell/normal/system_app_registry_list.json
+index c8748e263ae288f45f912b49f18b099f5810ab91..efe03f68fa3bfaacb8b9e15038a6cc50dfa70a06 100644
+--- a/pebble/src/shell/normal/system_app_registry_list.json
++++ b/pebble/src/shell/normal/system_app_registry_list.json
+@@ -47,6 +47,7 @@
+     {
+       "id": -3,
+       "enum": "MUSIC",
++      "ifdefs": ["DISABLED"],
+       "md_fn": "music_app_get_info",
+       "color_argb8": "GColorOrangeARGB8"
+     },
+@@ -76,11 +77,13 @@
+     {
+       "id": -10,
+       "enum": "TIMELINE",
++      "ifdefs": ["DISABLED"],
+       "md_fn": "timeline_get_app_info"
+     },
+     {
+       "id": -96,
+       "enum": "TIMELINE_PAST",
++      "ifdefs": ["DISABLED"],
+       "md_fn": "timeline_past_get_app_info"
+     },
+     {
+@@ -670,6 +673,7 @@
+     {
+       "id": -32,
+       "enum": "TIMELINE_FULL",
++      "ifdefs": ["DISABLED"],
+       "md_fn": "timeline_full_get_app_info"
+     },
+     {
+diff --git a/pebble/src/shell/normal/watchface.c b/pebble/src/shell/normal/watchface.c
+index 2fe10a6a24c73d2f4cbca0ee9c55fa330ae40f31..b51c6fcbe76d35259b9d5b5d6aada78008d25119 100644
+--- a/pebble/src/shell/normal/watchface.c
++++ b/pebble/src/shell/normal/watchface.c
+@@ -33,7 +33,6 @@ static AppTimer *s_combo_back_hold_timer = nullptr;
+ static uint8_t s_active_combo_buttons = 0;
+ 
+ static void prv_launch_quick_launch_app(AppInstallId app_id, ButtonId button,
+-                                        AppLaunchReason timeline_reason,
+                                         AppQuickLaunchAction action);
+ 
+ static bool prv_should_ignore_button_click(void) {
+@@ -99,8 +98,7 @@ static void prv_combo_back_timer_callback(void *data) {
+   if (app_id != INSTALL_ID_INVALID) {
+     // Reset all button states before launching app to prevent state corruption.
+     s_buttons_pressed = 0;
+-    prv_launch_quick_launch_app(app_id, source_button, APP_LAUNCH_QUICK_LAUNCH,
+-                                APP_QUICK_LAUNCH_ACTION_COMBO);
++    prv_launch_quick_launch_app(app_id, source_button, APP_QUICK_LAUNCH_ACTION_COMBO);
+   }
+ }
+ 
+@@ -137,64 +135,18 @@ static void prv_check_combo_back_hold(void) {
+   }
+ }
+ 
+-static void prv_launch_timeline_app(AppInstallId app_id, ButtonId button, AppLaunchReason reason,
+-                                    AppQuickLaunchAction action) {
+-  static TimelineArgs s_timeline_args;
+-  s_timeline_args.launch_into_pin = true;
+-  s_timeline_args.stay_in_list_view = true;
+-  timeline_peek_get_item_id(&s_timeline_args.pin_id);
+-
+-  const CompositorTransition *animation = nullptr;
+-  // A combo gesture carries no up/down intent, so its representative button
+-  // must not pick the timeline direction.
+-  const bool is_up = (action != APP_QUICK_LAUNCH_ACTION_COMBO) && (button == BUTTON_ID_UP);
+-  const bool is_future = (app_id == APP_ID_TIMELINE) || (app_id == APP_ID_TIMELINE_FULL && !is_up);
+-
+-  if (app_id == APP_ID_TIMELINE) {
+-    s_timeline_args.direction = TimelineIterDirectionFuture;
+-  } else if (app_id == APP_ID_TIMELINE_PAST) {
+-    s_timeline_args.direction = TimelineIterDirectionPast;
+-  } else {
+-    s_timeline_args.direction = is_future ? TimelineIterDirectionFuture : TimelineIterDirectionPast;
+-  }
+-
+-  const bool timeline_is_destination = true;
+-#if PBL_ROUND
+-  animation = compositor_dot_transition_timeline_get(is_future, timeline_is_destination);
+-#else
+-  const bool jump = (!uuid_is_invalid(&s_timeline_args.pin_id) && !timeline_peek_is_first_event());
+-  animation = jump ? compositor_peek_transition_timeline_get()
+-                   : compositor_slide_transition_timeline_get(is_future, timeline_is_destination,
+-                                                              timeline_peek_is_future_empty());
+-#endif
+-  app_manager_put_launch_app_event(&(AppLaunchEventConfig){
+-    .id = app_id,
+-    .common.reason = reason,
+-    .common.button = button,
+-    .common.args = &s_timeline_args,
+-    .common.transition = animation,
+-  });
+-}
+-
+ static void prv_launch_quick_launch_app(AppInstallId app_id, ButtonId button,
+-                                        AppLaunchReason timeline_reason,
+                                         AppQuickLaunchAction action) {
+   if ((app_id == INSTALL_ID_INVALID) || (app_id == APP_ID_QUICK_LAUNCH_NOTHING)) {
+     return;
+   }
+ 
+-  const bool is_timeline = (app_id == APP_ID_TIMELINE) || (app_id == APP_ID_TIMELINE_PAST) ||
+-                           (app_id == APP_ID_TIMELINE_FULL);
+-  if (is_timeline) {
+-    prv_launch_timeline_app(app_id, button, timeline_reason, action);
+-  } else {
+-    app_manager_put_launch_app_event(&(AppLaunchEventConfig){
+-      .id = app_id,
+-      .common.reason = APP_LAUNCH_QUICK_LAUNCH,
+-      .common.button = button,
+-      .common.args = (void *)(uintptr_t)action,
+-    });
+-  }
++  app_manager_put_launch_app_event(&(AppLaunchEventConfig){
++    .id = app_id,
++    .common.reason = APP_LAUNCH_QUICK_LAUNCH,
++    .common.button = button,
++    .common.args = (void *)(uintptr_t)action,
++  });
+ }
+ 
+ static void prv_quick_launch_handler(ClickRecognizerRef recognizer, void *data) {
+@@ -211,8 +163,7 @@ static void prv_quick_launch_handler(ClickRecognizerRef recognizer, void *data)
+   }
+   s_buttons_pressed = 0; // Reset our own tracking
+ 
+-  prv_launch_quick_launch_app(app_id, button, APP_LAUNCH_QUICK_LAUNCH,
+-                              APP_QUICK_LAUNCH_ACTION_HOLD);
++  prv_launch_quick_launch_app(app_id, button, APP_QUICK_LAUNCH_ACTION_HOLD);
+ }
+ 
+ static void prv_launch_up_down(ClickRecognizerRef recognizer, void *data) {
+@@ -226,7 +177,7 @@ static void prv_launch_up_down(ClickRecognizerRef recognizer, void *data) {
+     return;
+   const AppInstallId app_id = quick_launch_single_click_get_app(button);
+ 
+-  prv_launch_quick_launch_app(app_id, button, APP_LAUNCH_SYSTEM, APP_QUICK_LAUNCH_ACTION_TAP);
++  prv_launch_quick_launch_app(app_id, button, APP_QUICK_LAUNCH_ACTION_TAP);
+ }
+ 
+ static void prv_configure_click_handler(ButtonId button_id, ClickHandler single_click_handler) {
+@@ -246,18 +197,11 @@ static void prv_launch_launcher_app(ClickRecognizerRef recognizer, void *data) {
+       recognizer);
+ }
+ 
+-static void prv_dismiss_timeline_peek(ClickRecognizerRef recognizer, void *data) {
+-  if (prv_is_any_combo_active()) {
+-    return;
+-  }
+-  timeline_peek_dismiss();
+-}
+-
+ static void prv_watchface_configure_click_handlers(void) {
+   prv_configure_click_handler(BUTTON_ID_UP, prv_launch_up_down);
+   prv_configure_click_handler(BUTTON_ID_DOWN, prv_launch_up_down);
+   prv_configure_click_handler(BUTTON_ID_SELECT, prv_launch_launcher_app);
+-  prv_configure_click_handler(BUTTON_ID_BACK, prv_dismiss_timeline_peek);
++  prv_configure_click_handler(BUTTON_ID_BACK, nullptr);
+ }
+ 
+ void watchface_init(void) {

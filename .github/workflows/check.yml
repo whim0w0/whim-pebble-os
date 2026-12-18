@@ -1,0 +1,21 @@
+name: 验证补丁
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  patches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 重放固定版本补丁
+        run: SKIP_SUBMODULES=1 ./scripts/setup.sh
+      - name: 检查上游默认分支
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: ./scripts/setup.sh latest

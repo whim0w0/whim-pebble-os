@@ -1,0 +1,8 @@
+/PebbleOS/
+/output/
+/cache/
+/*.patch
+/DOCKERFILE
+*.pbz
+*.elf
+.env
